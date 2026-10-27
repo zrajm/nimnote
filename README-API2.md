@@ -3,32 +3,34 @@ Author: Zrajm
 Favicon: ../www/baremark.svg
 License: <a href="https://gnu.org/licenses/gpl-2.0.html">GNU General Public License, version 2</a>.
 Created: 2026-10-15 01:09:58+02:00
-Updated: 2026-10-26 15:34:45+01:00
+Updated: 2026-10-27 17:02:51+01:00
 -->
 
 # Nimnote API 2
 
 > This API is intentionally kept very simple. Both client and server are meant
 > to have a complete copy of the current data, and therefore any search, tags
-> etc is the responsibility of the client, and is expected to be implemented on
-> client-side only. **NOTE: *API is still in beta, and might change.***
+> etc. are the responsibility of the client, and are expected to be implemented
+> client-side only. **NOTE: *This API is still in beta, and might change.***
 
 <toc upto=2 class=toc>
 
-This is a REST API for a general JSON storage. Request and response bodies are
-UTF-8 encoded JSON. Responses from server are kept to a minimum. Responses with
-a body have `Content-Type: application/json`. The server currently ignores any
-client `Accept` header (since responses are always JSON).
+This is a REST API for general-purpose JSON storage. Request and response
+bodies, when present, always consist of a single UTF-8 encoded JSON object, but
+bodies are omitted whenever possible. Responses with a body have `Content-Type:
+application/json`. The server currently ignores any client-provided `Accept`
+header (since responses are always JSON).
 
 **NOTE: *This API is currently in beta, and might still change.***---The basic
-architecture is expected to remain the same, however server may enforce
+architecture is expected to remain the same, however, the server may enforce
 stricter JSON property names and values in the future. Do not expect property
 names/values other than those described in this document to work!
 
 
+[API calls]: #api-calls
 # API Calls
 
-The API endpoint is `api2/notes`, the HTTP method and query string define what
+The API endpoint is `api2/notes`; the HTTP method and query string define what
 type of action the server will take. The query string is either `id={id}` or
 empty (depending on the call). The request body, when used, always contains a
 JSON description of the (whole) note being modified.
@@ -45,21 +47,23 @@ JSON description of the (whole) note being modified.
 [list]: #list
 ## List
 
-`GET` request, no query string, no request body.---On success, returns status
-`200 OK` and a JSON object with a `list` property, the value of which is an
-array of note info. Each element in this array is an object with two
-properties: `id` and `updated`. This array is *unsorted.* (In an earlier
-version of this API they were sorted, but not any more.)
+`GET` request, no query string, no request body.
 
-The value of the `updated` property reflect the corresponding note, unless the
-note *does not have* an `updated` property, in which case reflects the time
-when the note was last modified on the server.
+On success, returns status `200 OK` and a JSON object with a `list` property,
+the value of which is an array of objects containing note info. Each element of
+this array is an object with two properties: `id` and `updated`. This array is
+*unsorted.* (In an earlier version of this API they were sorted, but not any
+more.)
+
+The listed `updated` property reflects the `updated` value of the corresponding
+note, unless the note *does not have* an `updated` property, in which case it
+reflects the time when the note was last modified on the server.
 
 <div></div>
 
-**Client should sync notes by:** Fetching the list of notes on the server, and
-then compare the `updated` timestamp for the local and remote version of each
-note, and do:
+**Client sync procedure:** The client should fetch the list of notes on the
+server, compare the `updated` timestamp for the local and remote version of
+each note, and do the following:
 
 - If local & remote have same timestamp → do nothing
 - If local note doesn't exist on server → push to server
@@ -89,11 +93,11 @@ Using `curl`:
 
 ```
 # curl -iu"$USER:$PASSWORD" \
-  -XGET 'https://dedyn.nomi/nimnote/api2/notes'
+  -XGET "https://$SERVER/nimnote/api2/notes"
 HTTP/2 200
 content-type: application/json
 accept-ranges: bytes
-content-length: 55
+content-length: 56
 date: Tue, 20 Oct 2026 05:44:40 GMT
 server: lighttpd/1.4.63
 
@@ -111,8 +115,8 @@ Content-Type: application/json
 ```
 
 **FUTURE:** Additional properties may be added to the root level of the JSON
-response, and a query string may be added to the request allow for paginated
-index listing. The behavior described here is not expected to change however.
+response, and a query string may be added to the request to allow for paginated
+index listing. The behavior described here is not expected to change, however.
 (Just make sure your client doesn't choke if you get a little more data than
 expected and you should be good.)
 
@@ -120,9 +124,15 @@ expected and you should be good.)
 [get]: #get
 ## Get
 
-`GET` request, query string `id={id}`, no request body.---On success, returns
-status `200 OK` and a JSON response containing the requested note object. (This
-is the only server request that returns note contents).
+`GET` request, query string `id={id}`, no request body.
+
+On success, returns status `200 OK` and a JSON response containing the
+requested note object. (This is the only server request that returns note
+contents.)
+
+On failure, returns status `400 Bad Request` if the `id` value is badly
+formatted or not provided, or status `404 Not Found` if the given note does not
+exist on the server.
 
 <div></div>
 
@@ -155,19 +165,25 @@ Content-Type: application/json
 [create]: #create
 ## Create
 
-`POST` request, query string `id={id}`, request body is a JSON with desired
-note properties. (The `id` property must be the same in both the query string
-and the request body.)---On success, returns status `201 Created` and no
-response body. If the note already exists, returns `409 Conflict` instead.
+`POST` request, query string `id={id}`, request body is a JSON object with the
+desired note properties. (The `id` property must be the same in both the query
+string and the request body.)
 
-The client is expected to provide an `id` value in the form of a random 12
-character URL-safe base64 string (of cryptographic quality).---This is
-*exceedingly* unlikely to cause a collision. The following Javascript function
-can be used for generating an `id` string:
+On success, returns status `201 Created` and no response body.
+
+On failure, returns status `400 Bad Request` if the `id` value is badly
+formatted, not provided, or if there's a mismatch between the `id` values in
+the query string and the request body, or status `409 Conflict` if that note
+already exists on the server.
+
+The client is expected to provide an `id` value in the form of a random
+12-character, URL-safe, base64-encoded string (of cryptographic
+quality).---This is *exceedingly* unlikely to cause a collision. The following
+Javascript function can be used for generating the `id` string:
 
 ```
 // Returns 12 char (URL-safe, unpadded) base64 string (with 72 bit
-// randomness). Character set is [a-zA-z0-9_-] (= 6 bits per character).
+// randomness). Character set is [a-zA-Z0-9_-] (= 6 bits per character).
 function randomNoteId() {
   const b64url = { '+': '-', '/': '_' }
   return btoa(String.fromCharCode(
@@ -181,7 +197,7 @@ Using `curl`:
 ```
 # curl -iu"$USER:$PASSWORD" \
   -XPOST "https://$SERVER/nimnote/api2/notes?id=cfhXt0qjgDMs" --data \
-  '{"id":"cfhXt0qjgDMs","created":1792475078800,"text":"Hello!","updated":1792475078800}'
+  '{"created":1792475078800,"id":"cfhXt0qjgDMs","text":"Hello!","updated":1792475078800}'
 HTTP/2 201
 location: ?id=cfhXt0qjgDMs
 content-length: 0
@@ -192,7 +208,7 @@ server: lighttpd/1.4.63
 Running the script directly from the server command line:
 
 ```
-# REQ='{"id":"cfhXt0qjgDMs","created":1792475078800,"text":"Hello!","updated":1792475078800}'
+# REQ='{"created":1792475078800,"id":"cfhXt0qjgDMs","text":"Hello!","updated":1792475078800}'
 # echo "$REQ" | \
   REMOTE_USER="$USER" CONTENT_LENGTH="${#REQ}" QUERY_STRING='id=cfhXt0qjgDMs' \
   REQUEST_METHOD=POST ./api2/notes
@@ -204,17 +220,23 @@ Location: ?id=cfhXt0qjgDMs
 [update]: #update
 ## Update
 
-`PUT` request, query string `id={id}`, request body is a JSON with desired note
-properties. (The `id` property must be the same in both the query string and
-the request body.) The request overwrites the version of the note existing on
-the server in its entirety, properties that do not exist in the request (but
-exists in the stored note) are deleted.---On success, returns status `204 No
-Content` and no response body.
+`PUT` request, query string `id={id}`, request body is a JSON object with the
+desired note properties. (The `id` property must be the same in both the query
+string and the request body.) The note provided in the request replaces the
+server-side version of the note; any properties present in the note on the
+server, but missing from the request body, are deleted.
+
+On success, returns status `204 No Content` and no response body.
+
+On failure, returns status `400 Bad Request` if the `id` value is badly
+formatted, not provided, or if there's a mismatch between the `id` values in
+the query string and the request body, or status `404 Not Found` if the given
+note does not exist on the server.
 
 The client is responsible for providing and updating all note properties,
 including the timestamps for `created` and `updated`. (The `created` property
-should remain unchanged, while `updated` should be modified to reflect which
-time the user last modified the note.)
+should remain unchanged, while `updated` should reflect the time at which the
+user last modified the note.)
 
 <div></div>
 
@@ -223,7 +245,7 @@ Using `curl`:
 ```
 # curl -iu"$USER:$PASSWORD" \
   -XPUT "https://$SERVER/nimnote/api2/notes?id=cfhXt0qjgDMs" --data \
-  '{"id":"cfhXt0qjgDMs","created":1792475078800,"text":"Hi!","updated":1792475081414}'
+  '{"created":1792475078800,"id":"cfhXt0qjgDMs","text":"Hi!","updated":1792475081414}'
 HTTP/2 204
 date: Tue, 20 Oct 2026 05:44:41 GMT
 server: lighttpd/1.4.63
@@ -232,7 +254,7 @@ server: lighttpd/1.4.63
 Running the script directly from the server command line:
 
 ```
-# REQ='{"id":"cfhXt0qjgDMs","created":1792475078800,"text":"Hi!","updated":1792475081414}'
+# REQ='{"created":1792475078800,"id":"cfhXt0qjgDMs","text":"Hi!","updated":1792475081414}'
 # echo "$REQ" | \
   REMOTE_USER="$USER" CONTENT_LENGTH="${#REQ}" QUERY_STRING='id=cfhXt0qjgDMs' \
   REQUEST_METHOD=PUT ./api2/notes
@@ -243,8 +265,13 @@ Status: 204 No Content
 [delete]: #delete
 ## Delete
 
-`DELETE` request, query string `id={id}`, no request body.---On success,
-returns status `204 No Content` and no response body.
+`DELETE` request, query string `id={id}`, no request body.
+
+On success, returns status `204 No Content` and no response body.
+
+On failure, returns status `400 Bad Request` if the `id` value is badly
+formatted or not provided, or status `404 Not Found` if the given note does not
+exist on the server.
 
 <div></div>
 
@@ -267,9 +294,11 @@ Status: 204 No Content
 ```
 
 
+[note properties]: #note-properties
 # Note Properties
 
 Each note object has the properties: `created`, `id`, `text` and `updated`.
+(All properties are set by the client.)
 
 **NOTE:** The API backend currently stores and returns *all properties*
 specified by the client in a server request (even those not described in this
@@ -277,23 +306,34 @@ document). This is subject to change. *Do not rely on properties other than
 those described in this document.*
 
 
-## The `id` Property
+[special properties]: #special-properties
+## Special Properties
 
-There is one special property: `id`. This is the only value which may be
-provided in the request URL. It is also the only note property given in the
-server response when [listing][list] notes.
+There are two special properties: `id` and `updated`. These are the only
+properties included when [listing][list] notes, and `id` is the only one which
+may be provided as a parameter in a request URL.
 
-- `id` (string): Unique note identifier string---This is an 12 character long,
+- `id` (string): Unique note identifier string---This is a 12-character,
   URL-safe, base64-encoded string which encodes 72 bits of randomness. (It can
   only contain the characters a--z, A--Z, 0--9, _ and -.) The `id` is provided
-  by the client when first [creating][create], and each note has its own unique
-  `id` which persist throughout its lifetime.
+  by the client when the note is first [created][create], and each note has its
+  own unique and unchangeable `id` which persists throughout its lifetime.
+- `updated` (integer): Note modification time---This is a Javascript-style
+  timestamp (that is, expressed in *milli*seconds since 1970-01-01 00:00:00
+  UTC, just like the output of Javascript's `Date.now()` function). The client
+  is expected to provide this value when creating the note, and a new value on
+  each subsequent update. If a note has no `updated` property, the note
+  [listing][list] will instead show the time the server last modified the note
+  (the note itself will still not contain an `updated` property).
 
 
+[common properties]: #common-properties
 ## Common Properties
 
-Apart from the above, a client may set any property. The following are
-common/recommended:
+Apart from the above, a client may provide properties with any name (not just
+those listed in this document). However, this may change in the future, and it
+is recommended that clients only use the property values and names described
+here.
 
 - `created` (integer): Note creation time---This should be provided when first
   creating a note, and then kept unmodified. The format is the same as for
@@ -304,13 +344,9 @@ common/recommended:
   (for example, `klingon` or `language-studies`).
 - `text` (UTF-8 string): Note text---This is the main body of a note. Content
   is expected to be Markdown formatted.
-- `updated` (integer): Note modification time---This is a Javascript-style
-  timestamp (that is, expressed in *milli*seconds since 1970-01-01 00:00:00
-  UTC, just like the output of Javascript's `Date.now()` function). The client
-  is expected to provide this value when creating the note, and a new updated
-  value on each subsequent note update.
 
 
+[converting timestamps]: #converting-timestamps
 # Converting Timestamps
 
 The shell command `date +%s%3N` can be used to generate the
@@ -329,23 +365,23 @@ date --rfc-3339=ns -d"@$((1792483973311 / 1000))"
 ```
 
 
+[future]: #future
 # FUTURE
 
 A few things are likely to happen.
 
-* Login currently uses Basic Auth---this will most likely change to a
-  token-based separate login API (using `api/login` endpoint). This would allow
-  loading of the web app, even for a user that hasn't logged in.
-* An additional API call(s) for partial updating of notes will probably be
-  added at some point. This would allow updates to be sent by sending parts of
-  a note, rather than the whole thing, and would allow for continuous saving.
-  (This might use the request method `PATCH` and/or possibly its own API
-  endpoint.)
+* Login currently uses Basic Auth---this will most likely change to a separate,
+  token-based login API (using `api2/login` endpoint). This would allow loading
+  of the web app, even for a user who hasn't logged in.
+* Additional API calls for partial updating of notes will probably be added at
+  some point. This would allow updates to be sent by sending parts of a note,
+  rather than the whole thing, and would allow for continuous saving. (This
+  might use the request method `PATCH` and/or possibly its own API endpoint.)
 * Pagination will probably be added to the note listing. This would mean the
   addition of a query string and new fields in the server response. This would
   allow the client to chunk the loading of notes, if so desired.
-* Some API to allow client to fetch newly updates notes from the server. (This
-  can currently only be done through a listing and refetching of all the
-  notes, which happens on reloading the client page.)
+* Some API to allow the client to fetch recently updated notes from the server,
+  possibly using a `since={timestamp}` URL parameter. (Currently, notes are
+  only synchronized when loading/reloading the web page.)
 
 <!--EOF-->
