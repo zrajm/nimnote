@@ -4,9 +4,16 @@
 set -u
 
 ###############################################################################
+## Helper functions
 
-echo() { printf '%s\n' "$@"; }
-print() { printf '%s' "$@"; }
+echo() { printf '%s\n' "$@"; }                 # safe 'echo'
+print() { printf '%s' "$@"; }                  # echo without newline at end
+warn() { echo "$@" >&2; }
+die() {                                        # msg STDERR, then exit
+    set -- "${0##*/}: $@"                      # add command name
+    warn "$@"
+    exit 15
+}
 
 ###############################################################################
 
@@ -82,10 +89,27 @@ result() {
 ###############################################################################
 ## Main
 
-SERVER=dedyn.nomi
-REMOTE_USER=zrajm
-LOGIN="$REMOTE_USER:aYEoWsx3GyHm4FCgmiW3"
+REPO_ROOT="$(git rev-parse --path-format=absolute --git-common-dir)"
+REPO_ROOT="${REPO_ROOT%/.git}"
 
+# Read config file.
+RCFILE="$REPO_ROOT/.${0##*/}.conf"
+if [ -e "$RCFILE" ]; then
+    . "$RCFILE"
+    [ -z "$SERVER:-}"      ] && die "SERVER is not set in config"
+    [ -z "$REMOTE_USER:-}" ] && die "REMOTE_USER is not set in config"
+    [ -z "$REMOTE_PASS:-}" ] && die "REMOTE_PASS is not set in config"
+else
+   die "Missing conf file '${RCFILE##*/}' in dir '${RCFILE%/*}'" \
+       "File should contain the following:" \
+       "" \
+       "    SERVER=<server>" \
+       "    REMOTE_USER=<username>" \
+       "    REMOTE_PASS=<password>" \
+       ""
+fi
+
+LOGIN="$REMOTE_USER:$REMOTE_PASS"
 API_URL="https://$SERVER/nimnote/api/notes"
 
 CURL_ARGS="--max-time 1 -u$LOGIN -sSD/dev/stderr"
@@ -110,6 +134,7 @@ TEMPFILE="$TEMPDIR/created.json"
 echo '----------------------------------------'
 create_note_curl "$REQ" | tee "$TEMPFILE"; echo
 GOT_ID="$(jq -r .id <"$TEMPFILE")"
+[ -z "$GOT_ID" ] && die "Response 'id' value missing"
 GOT_TEXT="$(jq -r .text <"$TEMPFILE")"
 GOT_UPDATED="$(jq -r .updated <"$TEMPFILE")"
 BACKEND_FILE="../data/$GOT_ID.json"
