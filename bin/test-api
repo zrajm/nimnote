@@ -5,22 +5,6 @@ set -u
 
 ###############################################################################
 
-SERVER=dedyn.nomi
-REMOTE_USER=zrajm
-LOGIN="$REMOTE_USER:aYEoWsx3GyHm4FCgmiW3"
-
-API_URL="https://$SERVER/nimnote/api/notes"
-
-CURL_ARGS="--max-time 1 -u$LOGIN -sSD/dev/stderr"
-
-TEMPDIR="$(mktemp -d)" || exit 1
-cleanup() { rm -rf -- "$TEMPDIR"; }
-trap cleanup EXIT HUP INT TERM
-
-cd "${0%/*}"
-
-###############################################################################
-
 echo() { printf '%s\n' "$@"; }
 print() { printf '%s' "$@"; }
 
@@ -96,6 +80,24 @@ result() {
 }
 
 ###############################################################################
+## Main
+
+SERVER=dedyn.nomi
+REMOTE_USER=zrajm
+LOGIN="$REMOTE_USER:aYEoWsx3GyHm4FCgmiW3"
+
+API_URL="https://$SERVER/nimnote/api/notes"
+
+CURL_ARGS="--max-time 1 -u$LOGIN -sSD/dev/stderr"
+
+TEMPDIR="$(mktemp -d)" || exit 1
+cleanup() { rm -rf -- "$TEMPDIR"; }
+trap cleanup EXIT HUP INT TERM
+
+cd "${0%/*}"
+
+###############################################################################
+## Start testing
 
 echo '######################################################################' \
      '## Create note'
