@@ -111,7 +111,7 @@ fi
 
 LOGIN="$REMOTE_USER:$REMOTE_PASS"
 API_URL="https://$SERVER/nimnote/api/notes"
-
+DATA_ROOT="$REPO_ROOT/data/$REMOTE_USER"
 CURL_ARGS="--max-time 1 -u$LOGIN -sSD/dev/stderr"
 
 TEMPDIR="$(mktemp -d)" || exit 1
@@ -137,7 +137,7 @@ GOT_ID="$(jq -r .id <"$TEMPFILE")"
 [ -z "$GOT_ID" ] && die "Response 'id' value missing"
 GOT_TEXT="$(jq -r .text <"$TEMPFILE")"
 GOT_UPDATED="$(jq -r .updated <"$TEMPFILE")"
-BACKEND_FILE="../data/$GOT_ID.json"
+BACKEND_FILE="$DATA_ROOT/$GOT_ID.json"
 echo '----------------------------------------'
 
 good_id "$GOT_ID"
@@ -168,7 +168,7 @@ get_note_curl "$ID" | tee "$TEMPFILE"; echo
 GOT_ID="$(jq -r .id <"$TEMPFILE")"
 GOT_TEXT="$(jq -r .text <"$TEMPFILE")"
 GOT_UPDATED="$(jq -r .updated <"$TEMPFILE")"
-BACKEND_FILE="../data/$GOT_ID.json"
+BACKEND_FILE="$DATA_ROOT/$GOT_ID.json"
 echo '----------------------------------------'
 
 [ "$ID" = "$GOT_ID" ]
@@ -230,7 +230,7 @@ update_note_curl "$ID" "$REQ" | tee "$TEMPFILE"; echo
 GOT_ID="$(jq -r .id <"$TEMPFILE")"
 GOT_TEXT="$(jq -r .text <"$TEMPFILE")"
 GOT_UPDATED="$(jq -r .updated <"$TEMPFILE")"
-BACKEND_FILE="../data/$GOT_ID.json"
+BACKEND_FILE="$DATA_ROOT/$GOT_ID.json"
 echo '----------------------------------------'
 
 [ "$ID" = "$GOT_ID" ]
@@ -257,7 +257,7 @@ TEMPFILE="$TEMPDIR/deleted.json"
 
 echo '----------------------------------------'
 delete_note_curl "$ID" | tee "$TEMPFILE"; echo
-BACKEND_FILE="../data/$ID.json"
+BACKEND_FILE="$DATA_ROOT/$ID.json"
 echo '----------------------------------------'
 
 [ -e "$TEMPFILE" ] && [ ! -s "$TEMPFILE" ]
