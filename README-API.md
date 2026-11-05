@@ -188,13 +188,13 @@ API endpoint: `api/notes`.
 The HTTP method and query string specify what action the server will perform on
 the given note.
 
-| Does     | Method   | Query String         | Body | On Success    | Response       |
-|----------|----------|----------------------|------|---------------|----------------|
-| [List]   | `GET`    | [`?since=TIMESTAMP`] | –    | `200 OK`      | list, unsorted |
-| [Get]    | `GET`    | `?id=ID`             | –    | `200 OK`      | note           |
-| [Create] | `POST`   | `?id=ID`             | note | `201 Created` | note           |
-| [Update] | `PUT`    | `?id=ID`             | note | `200 OK`      | note           |
-| [Delete] | `DELETE` | `?id=ID`             | –    | `200 OK`      | note tombstone |
+| Does     | Method   | Query String        | Body | On Success    | Response       |
+|----------|----------|---------------------|------|---------------|----------------|
+| [List]   | `GET`    | [`since=TIMESTAMP`] | –    | `200 OK`      | list, unsorted |
+| [Get]    | `GET`    | `id=ID`             | –    | `200 OK`      | note           |
+| [Create] | `POST`   | `id=ID`             | note | `201 Created` | note           |
+| [Update] | `PUT`    | `id=ID`             | note | `200 OK`      | note           |
+| [Delete] | `DELETE` | `id=ID`             | –    | `200 OK`      | note tombstone |
 
 <div></div>
 
@@ -205,11 +205,10 @@ server responses, however, contain no superfluous whitespace.)
 [list]: #list
 ## List
 
-`GET` request, optional query string `since=TIMESTAMP`, no request body.
-
-If the query string `since=TIMESTAMP` is given, list note and tombstone objects
-with a `synced` value equal to or newer than `TIMESTAMP` will be listed.
-Without it all notes are listed. (The comparison is inclusive so t
+`GET` request, optional query string `since=TIMESTAMP`, no request body. If the
+query string `since=TIMESTAMP` is given, list note and tombstone objects with a
+`synced` value equal to or newer than `TIMESTAMP` will be listed. Without
+`since` all notes and tombstones are listed.
 
 On success, returns status `200 OK` and JSON response containing an object with
 a `list` property, its value is an array containing objects with the [`id`] and
