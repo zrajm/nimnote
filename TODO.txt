@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [35/35] DONE
+* [37/37] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -122,7 +122,151 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    CLOSED: [2026-10-27 Tue 17:02]
 ** DONE Doc: URL & body `id` disagreement errors (Create/Update)
    CLOSED: [2026-10-27 Tue 17:02]
-* [0/19] Frontend
+** DONE Deal with tombstone notes
+   CLOSED: [2026-10-31 Sat 15:01]
+   Deleted notes should not show up in the user interface.
+** DONE Implement `since` for `list_notes()`
+   CLOSED: [2026-11-05 Thu 09:19]
+* TODO Syncing procedure
+** TODO Use id + timestamps to write to file
+   Every file should be stored as:
+   ----------------------------------------
+   ID.json --------+ hardlink
+   ID/             |
+     TIMASTAMP1  <-+
+     TIMASTAMP2
+   ----------------------------------------
+** TODO Write sync code
+   When editing:
+   + Edited note marked as `dirty: true`
+   + Deleted note marked as `dirty: true` + `deleted: true`
+   + Queue for syncing
+
+   When syncing:
+   + List local edited notes
+   + List new notes on server `?since=TIMESTAMP`
+
+   ----------------------------------------
+   const since = Number(localStorage.getItem(CURSOR_KEY)) || undefined
+
+   // 1. Ask the server what changed since last time
+   const remoteNotes = list_from_server(since)
+   const dirtyNotes  =
+
+   // 2. Pull whatever is new or newer than our copy
+   for (const remoteNote of remoteNotes) {
+       const localNote = load_note(remoteNote.id) ?? { synced: -Infinity }
+       const remoteSynced = localNote.synced
+       const localSynced = localNote.synced
+
+       // Remote & local are same.
+       if (localSynced === remoteSynced) {
+           continue
+       }
+       // Local is newer (this CANNOT HAPPEN).
+       // (Can only happen if server note has reverted to earlier version.)
+       if (localSynced < remoteSynced) {
+           console.error('stuff')
+           continue
+       }
+       // Remote is newer.
+       if (localNote.dirty) {
+           // CONFLICT: Edited locally, but serverNote is newer
+           // --For now the local edit wins: skip the pull, and step 3
+           // pushes it over the server's version.
+           continue
+       }
+       save_note(pull_from_server(remoteNote.id)) // stored without `dirty`
+   }
+   // 3. Push local edits
+   //for (const id of Object.keys(localStorage)) {
+   for (const id of dirtyNotes) {
+
+       const note = load_note(id)
+       if (!note.dirty) { continue }
+
+       const pushed = push_to_server(note) // same note + new `synced`
+       delete pushed.dirty
+       save_note(pushed)
+   }
+   // 4. Remember how far we've seen, based on the server's list only.
+   // Our own pushes are deliberately excluded: using their `synced` would
+   // skip other clients' changes made in the meantime.
+   const newest = Math.max(since || 0, ...remoteNotes.map(r => r.synced))
+   localStorage.setItem(CURSOR_KEY, String(newest))
+   ----------------------------------------
+** TODO API2: Change list response to (is shorter, emphasises non-sortedness).
+   ----------------------------------------
+   "list": {
+     "fhXt0qjgDMs": { "updated": 1792475078800 },
+     "s3bPvB7pED3": { "updated": 1787335860241 },
+     ...
+   }
+   ----------------------------------------
+   or
+   ----------------------------------------
+   "list": [
+     { "id": "fhXt0qjgDMs", "updated": 1792475078800 },
+     { "id": "s3bPvB7pED3", "updated": 1787335860241 },
+     ...
+   ]
+   ----------------------------------------
+** TODO Make all API operations idempotent
+   On repeated calls, return the previous 'synced' value.
+   + Repeated create_note should succeed.
+   + Repeated delete_note with same id should succeed.
+** TODO README
+   The 400 error conditions are incomplete. None of the endpoints specify the
+   response for an invalid `since` value in List, or for bodies that fail
+   validation (unknown properties, missing required properties, over-size
+   `text`). The intro says these are “rejected,” but no status code is given
+   (the Note Properties section only says “server error”).
+** TODO README
+   Deleting an already-deleted note is undefined. Does it return 404 or 200?
+   Likewise, does Create on a tombstoned id return 409? Does Update on a
+   tombstone return 404?
+** TODO Undefined behavior
+   **Undefined behavior**
+   1. Update on a tombstone: 404, or does it resurrect the note?
+   2. Delete on an already deleted note: 404, or idempotent 200?
+   3. No status for validation failures (unknown or missing property, wrong
+      type, size cap), and no 401/403 or 405.
+   4. No rules for `created`/`updated`: can `updated` be in the future or
+      before `created`? Are non-integers or out-of-range values rejected? Does
+      the server check that `created` is unchanged on Update? (The old
+      "`created` should remain unchanged" guidance is gone from Update and only
+      implied by the property descriptions.)
+   6. `since` should say it's a previously received `synced` value (server
+      clock), and why the comparison is inclusive.
+   7. Create doesn't require `synced`, but Update does. "So that the client can
+      send the whole note" is thin, since Create's client also sends a whole
+      note without it.
+
+   **Redundancy**
+   10. The Note and Tombstone examples in Anatomy duplicate the Get and Delete
+       examples.
+   11. The beta warning appears twice in the intro (the blockquote and the bold
+       NOTE).
+** TODO Are `create_note()` and `update_note()` racy?
+   Both of these test for the existence of file, rather than relying on
+   updating that file updating that would fail if file exists/does not exist.
+   This might be non-atomic?
+** TODO Make `create_note()` & `update_note()` idempotent
+   This means if `create_note()` is called multiple times, they should all
+   return success, given that the subsequent calls all submitted the exact same
+   content. Only the first call would actually create the object on the server,
+   subsequent calls should return the object already stored on the server
+   (without updating anything, not even the `synced` property).
+
+   Same goes for `update_note()`, if the note value is the same is the same as
+   the currently store note, just return the currently stored object.
+** TODO Delete notes on server that were deleted locally
+* [0/20] Frontend
+** TODO Which note to load initially is broken
+   Currently the first loaded note will be shown (unless its a deleted note, in
+   which case no note is show). Should instead use `?id={ID}` to determine
+   which note to load (which, after having loaded all notes, should default to
+   the topmost note if `id` query parameter is unset).
 ** TODO Only save/create/delete locally (without pushing to server)
    But, after doing so, trigger syncing.
 ** TODO Periodic sync
@@ -134,7 +278,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    This should work to link to a specific note, a specific '#' anchor. Should
    use history.pushState() et al. to update the URL. Reloading should bring
    user back to same place.
-   https://<server>/nimnote/?note=3mUkJ5b-vQT#3-cut-list
+   https://<server>/nimnote/?id=3mUkJ5b-vQT#3-cut-list
 ** TODO Separate (isolated) CSS for edit view
 ** TODO Show second line of note in menu
    Be able to show highlighted line/snippet if search is active.
@@ -175,10 +319,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    ----------------------------------------
    And insists that this work for double-clicking on text, even if it is
    non-editable.
-** TODO Save (whole) notes to server
-   When this is done, rewrite syncNote() so as to retain the newest note
-   instead of always fetching the server version (and overwriting the local
-   note).
 ** TODO Make Markdown library & CSS configurable
    User should be able to drop in their own Markdown parsing code, and their
    own CSS for rendered notes.
@@ -201,40 +341,9 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    ----------------------------------------
 ** TODO Incrementally save edits to server                          :DISTANT:
 ** TODO Highlight found words in menu
-* [0/5] General (or spanning both back- and frontend)
-** TODO Syncing procedure
-*** TODO API2: Change list response to (is shorter, emphasises non-sortedness).
-    "list": {
-      "fhXt0qjgDMs": { "updated": 1792475078800 },
-      "s3bPvB7pED3": { "updated": 1787335860241 },
-      ...
-    }
-    "list": [
-      { "id": "fhXt0qjgDMs", "updated": 1792475078800 },
-      { "id": "s3bPvB7pED3", "updated": 1787335860241 },
-      ...
-    ]
-*** TODO Delete notes on server that were deleted locally
-*** TODO Push notes to server that only exist locally
-    Notes created locally are currently never pushed to the server.
-**** TODO Fix sync procedure
-     Deletions are not addressed (a note deleted locally would be re-fetched).
-**** TODO Syncing & `updated`
-     What happens if note is MORE RECENT on server, and client tries to push an
-     older version? -- Should it be inserted 'underneath'?
-
- Date changes.
- - `updated` is expected to monotonically increase.
- - `created` is never regarded (a note create date may be modified by client)
-*** TODO Note sync
-    + On editing, mark note as `dirty: true`.
-    + When pushing note to server, mark as `dirty: false`.
-
-    + Local note that doesn't exist on server should be pushed to server.
-    + Local note newer than the one on the server should be pushed to server.
-    + Remote note newer than the local version should be pulled from server.
-      - But local note is dirty -- conflict.
-    + Remote note not present locally should be pulled.
+* [0/6] General (or spanning both back- and frontend)
+** TODO Include a `data/test` directory in the repo
+   This should contain the test notes, and a script for updating the stat.
 ** TODO Generate Open API spec
 ** TODO Find some reasonable way of packaging some test data
    The files of the current 'data/' dir + some scripts for setting up git as
@@ -282,8 +391,19 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 
     Error bodies are JSON objects, such as `{"error": "not_found", "message":
     "..."}`.
-** TODO Reimplement server side API is Golang?
+** TODO Reimplement server side API is Rust?
 ** TODO Use fancier login (instead of Basic Auth)
    So we can make prettier login page (also allowing BitWarden and similar
    plugins to autofill the password).
+* [0/2] Backend tests
+** TODO Test idempotency
+   On repeated calls, return the previous 'synced' value.
+   + Repeated create_note should succeed.
+   + Repeated delete_note with same id should succeed.
+** TODO Test faulty inputs
+   + Missing any of the required values should fail.
+   + Badly formatted 'id' should fail.
+   + Providing 'deleted: false' should fail.
+   + Providing 'text' larger than 10MB should fail.
+     etc.
 * EOF

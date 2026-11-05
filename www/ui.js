@@ -108,14 +108,13 @@ function syncNote(remoteNoteInfo, func) {
 }
 
 function updateMenuItem(note, func) {
-  if (note.created === undefined) {
-    console.log(note)
-  }
+  if (note.deleted) { return }                 // skip deleted notes
   insertSorted($nav, ...html(
     `<a data-id="${note.id}" data-updated="${note.updated}" title="` +
       `Note ID:\t${note.id ?? 'N/A'}\n` +
       `Created:\t${dateStr(note.created) ?? 'N/A'}\n` +
-      `Updated:\t${dateStr(note.updated) ?? 'N/A'}">` +
+      `Updated:\t${dateStr(note.updated) ?? 'N/A'}\n` +
+      `Synced:\t${dateStr(note.synced) ?? 'N/A'}">` +
       getNoteHeading(note.text) +
       '</a>')
   )

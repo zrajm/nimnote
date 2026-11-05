@@ -93,7 +93,7 @@ sub requested_id {
 # List notes. Respond with object with property `list`, the value of which is
 # an array of objects. Each object contains `id` and `updated` properties.
 sub list_notes {
-    my $file_regex = qr/^(($ID_REGEX)\Q$FILE_EXT\E)\z/;
+    my $file_regex = qr/^(_($ID_REGEX)\Q$FILE_EXT\E)\z/;
     my @list = sort {
         # Reverse 'update', then alphabetical 'id'.
         $b->{updated} <=> $a->{updated} or $a->{id} cmp $b->{id}
@@ -246,7 +246,7 @@ sub new_note_id {
     return substr(encode_base64url($bytes), 0, 11);
 }
 
-sub note_path { shift() . $FILE_EXT }
+sub note_path { '_' . shift() . $FILE_EXT }
 
 sub fail {
     my ($status, $error, $message) = @_;
