@@ -100,7 +100,7 @@ function syncNote(remoteNoteInfo, func) {
       return
     }
     // Get note info from server.
-    fetchJSON(`./api2/notes?id=${remoteNoteInfo.id}`).then(remoteNote => {
+    fetchJSON(`./api/notes?id=${remoteNoteInfo.id}`).then(remoteNote => {
       updateMenuItem(remoteNote, func)
       localNotes.set(remoteNote) // FIXME: Handle failure to write note
     })
@@ -122,7 +122,7 @@ function updateMenuItem(note, func) {
 }
 
 // On load, sync notes with server.
-fetchJSON('./api2/notes').then(noteList => {
+fetchJSON('./api/notes').then(noteList => {
   noteList.list.forEach((noteInfo, i) => {
     syncNote(noteInfo, i === 0 ? updateView : null)
   })

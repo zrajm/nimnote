@@ -13,6 +13,8 @@ use charnames qw(:full :short);          # unneeded in v5.16
 use JSON::PP ();
 use MIME::Base64 qw(encode_base64url);
 use Time::HiRes ();
+use B ();
+use bytes ();
 
 binmode STDIN,  ':raw';
 binmode STDOUT, ':raw';
@@ -22,11 +24,11 @@ my $CREATE_TRIES = 10;                         # tries for finding unique id
 my $DATA_DIR   = '../data';
 my $FILE_EXT   = '.json';                      # file ext used in data dir
 my $USER_REGEX = qr/[a-z][a-z0-9-]{1,30}/;     # basic auth username
-my $ID_REGEX   = qr/[a-zA-Z0-9_-]{11}/;
+my $ID_REGEX   = qr/[a-zA-Z0-9_-]{12}/;
 
 # Get settings from environment & clear it.
-my $QUERY_STRING   = $ENV{QUERY_STRING};
-my $REQUEST_METHOD = $ENV{REQUEST_METHOD} // 'GET';
+my $QUERY_STRING   =  $ENV{QUERY_STRING};
+my $REQUEST_METHOD =  $ENV{REQUEST_METHOD} // 'GET';
 my $CONTENT_LENGTH = ($ENV{CONTENT_LENGTH} // '') =~ /^[1-9]\d*\z/ ? $& : 0;
 my ($REMOTE_USER)  = ($ENV{REMOTE_USER}    // '') =~ /^($USER_REGEX)\z/;
 %ENV = ();
@@ -67,43 +69,106 @@ sub handle_request {
     chdir($REMOTE_USER) or
         fail(500, 'internal_error', "Unknown user '$REMOTE_USER'");
 
-    my $id = requested_id();
-    fail(400, 'bad_request', 'Invalid note id')
-        if defined $id && $id !~ /^$ID_REGEX\z/;
+    my ($id, $since) = requested_params();
+    fail(400, 'bad_request', "Parameters 'id' and 'since' can't be combined")
+        if defined($id) and defined($since);
+    fail(400, 'bad_request', "Invalid 'id' value")
+        if defined($id) && $id !~ /^$ID_REGEX\z/;
+    fail(400, 'bad_request', "Invalid 'since' value")
+        if defined($since) and $since !~ /^-?\d+\z/;
     for ($REQUEST_METHOD) {
-        /^GET$/    && !defined $id && do { list_notes();     last };
-        /^GET$/                    && do { get_note($id);    last };
-        /^PUT$/    &&  defined $id && do { update_note($id); last };
-        /^POST$/   && !defined $id && do { create_note();    last };
-        /^DELETE$/ &&  defined $id && do { delete_note($id); last };
-        fail(405, 'method_not_allowed', 'Method not allowed')
+        /^GET$/    && !defined $id && do { list_notes($since); last };
+        /^GET$/                    && do { get_note($id);      last };
+        /^PUT$/    &&  defined $id && do { update_note($id);   last };
+        /^POST$/   &&  defined $id && do { create_note($id);   last };
+        /^DELETE$/ &&  defined $id && do { delete_note($id);   last };
+        fail(405, 'method_not_allowed', 'Method not allowed');
     }
 }
 
-sub requested_id {
-    my $query = $QUERY_STRING;
-    return undef unless defined $query && length $query;
-    $query =~ /^id=([^&]*)\z/
-        or fail(400, 'bad_request', 'Query string must be id={id}');
-    return $1;
+# Parse query string. Returns list `($id, $since)`, where either value is
+# undef if not given. (`since` is milliseconds since epoch.) Anything but
+# these two parameters is an error.
+sub requested_params {
+    return () unless defined $QUERY_STRING && length $QUERY_STRING;
+    my %param;
+    for my $pair (split /&/, $QUERY_STRING, -1) {
+        my ($key, $value) = $pair =~ /^(id|since)=([^&]*)\z/
+            or fail(400, 'bad_request',
+                    'Query string must be id={id} or since={timestamp}');
+        fail(400, 'bad_request', "Query parameter '$key' given more than once")
+            if exists $param{$key};
+        $param{$key} = $value;
+    }
+    fail(400, 'bad_request', "Query parameter 'since' must be an integer")
+        if defined $param{since} && $param{since} !~ /^\d+\z/;
+    return @param{qw/id since/};
 }
+
+sub verify_integer {
+    my ($x) = @_;
+    my $f = B::svref_2object(\$x)->FLAGS;
+    die "must be an integer\n"
+        if (!($f & (B::SVp_IOK | B::SVp_NOK)) or ($f & B::SVp_POK)
+            or $x != int($x));
+}
+sub verify_id_string {
+    my ($x) = @_;
+    die "must be note ID string" if $x !~ /^[a-zA-Z0-9_-]{12}\z/;
+}
+sub verify_boolean {
+    my ($x) = @_;
+    die "must be true/false\n" unless JSON::PP::is_bool($x);
+}
+sub verify_text {
+    my ($x) = @_;
+    die "is too large\n" if bytes::length($x) >= 10 * 1024 * 1024;
+}
+
+sub verify_note {
+    my ($note, @unused) = @_;
+    return "Not a hashref\n" if ref($note) ne 'HASH';
+    my %verify_property_value = (
+        id      => \&verify_id_string,
+        synced  => \&verify_integer,
+        created => \&verify_integer,
+        updated => \&verify_integer,
+        deleted => \&verify_boolean,
+        text    => \&verify_text,
+    );
+    delete $verify_property_value{$_} for @unused;
+    for my $prop (keys %verify_property_value) {
+        eval {
+            die "is missing\n" unless defined $note->{$prop};
+            $verify_property_value{$prop}($note->{$prop});
+            1;
+        } or fail(400, 'bad_request', "Property '$prop' $@");
+    }
+    for my $prop (keys %$note) {
+        exists $verify_property_value{$prop}
+            or fail(400, 'bad_request', "Property '$prop' is invalid")
+    }
+}
+
 
 ###############################################################################
 
 # List notes. Respond with object with property `list`, the value of which is
-# an array of objects. Each object contains `id` and `updated` properties.
+# an unsorted array of objects. Each object contains `id` and `synced`
+# properties. If `since` is specified, only notes with `synced` equal to or
+# newer than `since` are listed.
 sub list_notes {
-    my $file_regex = qr/^(_($ID_REGEX)\Q$FILE_EXT\E)\z/;
-    my @list = sort {
-        # Reverse 'update', then alphabetical 'id'.
-        $b->{updated} <=> $a->{updated} or $a->{id} cmp $b->{id}
-    } map {
+    my ($since) = @_;
+    my $file_regex = qr/^(($ID_REGEX)\Q$FILE_EXT\E)\z/;
+    my @list = map {
         my ($file, $id) = /$file_regex/;
         defined($id)
-            ? { id => $id, updated => millistat($file) }
+            ? { id => $id, synced => millistat($file) }
             : ();
     } read_dir('.');
-    reply(200, { list => \@list });
+    @list = grep { ($_->{synced} // 0) >= $since } @list
+        if defined $since;
+    reply(200, { list => \@list, $since ? (since => $since) : () });
 }
 
 # Return note object.
@@ -118,40 +183,68 @@ sub get_note {
 sub update_note {
     my ($id) = @_;
     my $body = read_body();
+    verify_note($body, qw/deleted/);
     fail(400, 'bad_request', "Body 'id' required") unless exists $body->{id};
     fail(400, 'bad_request', "Body & URL 'id' values must be same")
         if $body->{id} ne $id;
     fail(404, 'not_found', 'Note not found') unless -f note_path($id);
+    $body->{synced} = millinow();
     write_note($body);
     reply(200, $body);
 }
 
-# Create note (assigns random 'id', returned in response).
+# Create note ('id' must be same in request URL & body).
 sub create_note {
+    my ($id) = @_;
     my $body = read_body();
-    fail(400, 'bad_request', "Body 'id' not allowed") if exists $body->{id};
-    for (1 .. $CREATE_TRIES) {
-        my $id = new_note_id();
-        next if -e note_path($id);             # note already exists
-        my $new_body = { %$body, id => $id };
-        write_note($new_body, 1) or next;
-        reply(201, $new_body);
-        return;
-    }
-    fail(409, 'conflict', 'Could not allocate a unique note id');
+    verify_note($body, qw/deleted synced/);
+    fail(400, 'bad_request', "URL 'id' value required") unless defined $id;
+    fail(400, 'bad_request', "Body 'id' value required") unless exists $body->{id};
+    fail(400, 'bad_request', "Body & URL 'id' values must be same")
+        if $id ne $body->{id};
+    fail(409, 'conflict', "Note already exists") if -e note_path($id);
+    $body->{synced} = millinow();
+    write_note($body);
+    reply(201, $body, { Location => "?id=$id" });
 }
 
 # Delete note.
 sub delete_note {
     my ($id) = @_;
-    unlink(note_path($id)) or fail(404, 'not_found', 'Note not found');
-    reply(204);
+    fail(400, 'bad_request', "URL 'id' value required") unless defined $id;
+    fail(404, 'not_found', 'Note not found') unless -f note_path($id);
+    my $body = {
+        id      => $id,
+        deleted => JSON::PP::true,
+        synced  => millinow(),
+    };
+    write_note($body);
+    reply(200, $body);
 }
 
 ###############################################################################
 
 # Get the current moment in milliseconds since epoch (Javascript style).
 sub millinow { int(Time::HiRes::time() * 1000) }
+
+# Given millisecond-since-epoch timestamp, return RFC9110 HTTP-date.
+# (Timestamp must be an integer, and is negative for dates before 1970.)
+sub milliheader {
+    my ($ms) = @_;
+    return () unless ($ms // '') =~ /^-?\d+\z/;
+
+    my @DAYS   = qw(Sun Mon Tue Wed Thu Fri Sat);
+    my @MONTHS = qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec);
+
+    # Integer seconds since epoch (floor for negative values too).
+    my $secs = int($ms / 1000);
+    $secs-- if $ms < 0 && $ms % 1000;   # correct floor for pre-1970 times
+
+    my ($sec, $min, $hour, $mday, $mon, $year, $wday) = gmtime($secs);
+    return sprintf "%s, %02d %s %04d %02d:%02d:%02d GMT",
+        $DAYS[$wday], $mday, $MONTHS[$mon], $year + 1900,
+        $hour, $min, $sec;
+}
 
 # FIXME: Die on error
 # Stat file mtime, get milliseconds since epoch (Javascript style).
@@ -164,11 +257,10 @@ sub millistat {
 # Set file mtime using milliseconds (= Javascript standard).
 sub millitouch {
     my ($file, $ms) = @_;
-    die "millitouch: missing timestamp" unless defined $ms;
-
+    die "millitouch(): missing timestamp" unless defined $ms;
     my $t = $ms / 1000;              # ms -> fractional epoch seconds
     Time::HiRes::utime($t, $t, $file)
-        or die "millitouch: can't set mtime on $file: $!";
+        or die "millitouch(): can't set mtime on $file: $!";
     return 1;
 }
 
@@ -207,20 +299,15 @@ sub read_note {
     return eval { $JSON->decode($data) };
 }
 
-# Write note & touch file to reflect 'updated' value.
+# Write note & touch file to reflect 'synced' value.
+# (Body must have 'id' and 'synced' value.)
 sub write_note {
-    my ($body, $must_be_new) = @_;
+    my ($body) = @_;
     my $path = note_path($body->{id});
     my $temp = "$path.$$.tmp";
     write_file($temp, $JSON->encode($body));
-    millitouch($temp, $body->{updated}) if $body->{updated};
-
-    # FIXME: Verify this logic stuff
-    if ($must_be_new) {
-        my $created = link($temp, $path);      # returns true/false
-        unlink($temp);
-        return $created;
-    }
+    millitouch($temp, $body->{synced})
+        or fail(400, 'bad_request', "Property 'synced' is missing");
     rename($temp, $path) or do {
         unlink($temp);
         die "Can't rename file '$temp': $!";
@@ -233,20 +320,12 @@ sub read_body {
     fail(400, 'bad_request', 'Request body is required') unless $length > 0;
     read(STDIN, my $raw, $length);
     my $body = eval { $JSON->decode($raw) };
-    fail(400, 'bad_request', 'Body must be a JSON object with a string "text"')
-        unless ref $body eq 'HASH' && defined $body->{text} && !ref $body->{text};
+    fail(400, 'bad_request', 'Request body must contain valid JSON object')
+        if $@ or ref($body) ne 'HASH';
     return $body;
 }
 
-sub new_note_id {
-    open my $random, '<:raw', '/dev/urandom'
-        or die "Can't open /dev/urandom: $!";
-    read($random, my $bytes, 9) == 9 or die "Can't read /dev/urandom: $!";
-    close $random;
-    return substr(encode_base64url($bytes), 0, 11);
-}
-
-sub note_path { '_' . shift() . $FILE_EXT }
+sub note_path { shift() . $FILE_EXT }
 
 sub fail {
     my ($status, $error, $message) = @_;
@@ -254,9 +333,13 @@ sub fail {
 }
 
 sub reply {
-    my ($status, $body) = @_;
+    my ($status, $body, $header) = @_;
     print "Status: $status $STATUS_TEXT{$status}\r\n";
-    print "Content-Type: application/json\r\n\r\n";
+    print "$_: $header->{$_}\r\n" for keys %$header;
+    print "Content-Type: application/json\r\n" if defined $body;
+    print "Date: @{[ milliheader($body->{synced}) ]}\r\n"
+        if exists $body->{synced};
+    print "\r\n";
     print $JSON->encode($body) if defined $body;
 }
 

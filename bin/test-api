@@ -14,32 +14,29 @@ die() {                                        # msg STDERR, then exit
     warn "$@"
     exit 15
 }
+show_response() {
+    warn '----------------------------------------'
+    cat "$@" >&2
+    warn '' \
+         '----------------------------------------'
+}
 
 ###############################################################################
 
 # List notes.
-list_notes_curl() {
-    curl $CURL_ARGS "$API_URL"
-}
+list_notes_curl() { curl $CURL_ARGS "$API_URL${1+?since=$1}"; }
 list_notes_shell() {
     ../api/notes
 }
 
 # Get note.
-get_note_curl() {
-    local ID="$1"
-    curl $CURL_ARGS "$API_URL?id=$ID"
-}
+get_note_curl() { curl $CURL_ARGS "$API_URL?id=$1"; }
 get_note_shell() {
-    local ID="$1"
-    QUERY_STRING="id=$ID" ../api/notes
+    QUERY_STRING="id=$1" ../api/notes
 }
 
 # Create note.
-create_note_curl() {
-    local ID="$1"
-    curl $CURL_ARGS -XPOST --data "$ID" "$API_URL"
-}
+create_note_curl() { curl $CURL_ARGS -XPOST --data "$2" "$API_URL?id=$1"; }
 create_note_shell() {
     local REQ="$1"
     printf '%s' "$REQ" | REQUEST_METHOD=POST \
@@ -47,10 +44,7 @@ create_note_shell() {
 }
 
 # Update note.
-update_note_curl() {
-    local ID="$1" REQ="$2"
-    curl $CURL_ARGS -XPUT --data "$REQ" "$API_URL?id=$ID"
-}
+update_note_curl() { curl $CURL_ARGS -XPUT --data "$2" "$API_URL?id=$1"; }
 update_note_shell() {
     local ID="$1" REQ="$2"
     printf '%s' "$REQ" | REQUEST_METHOD=POST \
@@ -58,10 +52,7 @@ update_note_shell() {
 }
 
 # Delete note.
-delete_note_curl() {
-    local ID="$1"
-    curl $CURL_ARGS -XDELETE "$API_URL?id=$ID"
-}
+delete_note_curl() { curl $CURL_ARGS -XDELETE "$API_URL?id=$1"; }
 delete_note_shell() {
     : # FIXME
 }
@@ -93,14 +84,51 @@ is_error_file() {
     jq -e 'type == "object" and has("error")' "$1" >/dev/null 2>&1
 }
 
-# Must be 11 character url-safe base64 string.
+# Must be 12 character url-safe base64 string.
 is_valid_id() {
     case "$1" in
         *[!a-zA-Z0-9_-]*) return 1 ;;          # no non-url-safe base64 chars
-        ???????????)      return 0 ;;          # 11 characters
+        ????????????)     return 0 ;;          # 12 characters
     esac
     return 1
 }
+
+millisec2httpdate() {
+    LC_ALL=C date -ud "@$(( $1 / 1000 ))" '+%a, %d %b %Y %H:%M:%S GMT'
+}
+
+# Usage: get_header VARNAME HEADER FILE
+#
+# Exit status 0 if header found, >0 if not found. If found, sets VARNAME to
+# header value.
+get_header() {
+    case "$1" in ''|[!a-zA-Z_]*|*[!a-zA-Z0-9_]*) return 2; esac
+    eval "$1"'=$(LC_ALL=C grep -m1 -Pioe "^$2:[ \t]*\K[^\r]*" -- "$3")'
+}
+
+# Usage: has_header HEADER FILE
+# Exit status 0 if header found, >0 if not found.
+has_header() {
+    LC_ALL=C grep -m1 -Pioe "^$1:[ \t]*\K[^\r]*" -- "$2"
+}
+
+get_property() {
+    case "$1" in ''|[!a-zA-Z_]*|*[!a-zA-Z0-9_]*) return 2; esac
+    eval "$1"='$(jq -r ".$2" <"$3")'
+}
+
+has_property() {
+    jq -e "has(\"$1\")" "$2" >/dev/null
+}
+
+has_properties() {
+  jq -e --argjson want "$(printf '%s\n' "$@" | jq -R . | jq -s .)" \
+    'type == "object" and keys == ($want | sort)' >/dev/null
+}
+
+# Random 12 character url-safe base64 string.
+# (12 bytes = 72 bits = 12 base64 encoded chars.)
+random_id() { head -c 9 /dev/urandom | base64 | tr '+/' '-_'; }
 
 FAILED=0
 PASSED=0
@@ -114,6 +142,7 @@ result() {
 }
 
 done_testing() {
+    warn '----------------------------------------'
     case "$FAILED" in
         0) printf '[ \e[1;32mPASS\e[m ] All %s tests passed\n' \
            "$((FAILED + PASSED))" ;;
@@ -150,6 +179,7 @@ LOGIN="$REMOTE_USER:$REMOTE_PASS"
 API_URL="https://$SERVER/nimnote/api/notes"
 DATA_ROOT="$REPO_ROOT/data/$REMOTE_USER"
 CURL_ARGS="--max-time 1 -u$LOGIN -sSD/dev/stderr"
+REQCOUNT=1
 
 TEMPDIR="$(mktemp -d)" || exit 1
 cleanup() { rm -rf -- "$TEMPDIR"; }
@@ -160,156 +190,419 @@ cd "${0%/*}"
 ###############################################################################
 ## Start testing
 
-echo '######################################################################' \
+warn '######################################################################' \
      '## Create note'
 
+ID="$(random_id)"
 TEXT='Hello World!'
 UPDATED="$(date +%s%3N)"                       # javascript-style epoch (in ms)
-sprintf REQ '{"text":"%s","updated":%s}' "$TEXT" "$UPDATED"
-TEMPFILE="$TEMPDIR/created.json"
+CREATED="$UPDATED"
+sprintf REQ '{"id":"%s","text":"%s","created":%s,"updated":%s}' \
+    "$ID" "$TEXT" "$CREATED" "$UPDATED"
 
-echo '----------------------------------------'
-create_note_curl "$REQ" | tee "$TEMPFILE"; echo
+TEMPFILE="$TEMPDIR/$REQCOUNT-created.json"
+HEADFILE="$TEMPDIR/$REQCOUNT-created.headers"
+REQCOUNT="$(( REQCOUNT + 1 ))"
+
+create_note_curl "$ID" "$REQ" 2>"$HEADFILE" >"$TEMPFILE"
+show_response "$HEADFILE" "$TEMPFILE"
 is_json_file "$TEMPFILE" || die 'Response is not JSON, did basic auth fail?'
-GOT_ID="$(jq -r .id <"$TEMPFILE")"
-GOT_TEXT="$(jq -r .text <"$TEMPFILE")"
-GOT_UPDATED="$(jq -r .updated <"$TEMPFILE")"
-BACKEND_FILE="$DATA_ROOT/_$GOT_ID.json"
-echo '----------------------------------------'
+if is_error_file "$TEMPFILE"; then
+    echo '========================================' \
+         "SERVER ERROR" \
+         "URL    : $API_URL" \
+         "REQUEST: $REQ" \
+         '========================================'
+fi
 
-is_valid_id "$GOT_ID"
-result "$?" "Response 'id' has 11 characters url-safe base64 value"
+# Check properties
+has_properties id text created updated synced <"$TEMPFILE"
+result "$?" "Response contain only 'id', 'text', 'created', 'update' and 'synced'"
 
-[ "$TEXT" = "$GOT_TEXT" ]
-result "$?" "Response 'text' has specified value"
+# Id value
+get_property GOT_ID id "$TEMPFILE" && [ "$GOT_ID" = "$ID" ]
+result "$?" "Response property 'id' is set value"
 
-[ "$UPDATED" = "$GOT_UPDATED" ]
-result "$?" "Response 'updated' has specified value"
+# Text value
+get_property GOT_TEXT text "$TEMPFILE" && [ "$GOT_TEXT" = "$TEXT" ]
+result "$?" "Response property 'text' is set value"
 
-[ -e "$BACKEND_FILE" ]
-result "$?" "Backend file created"
+# Deleted value
+! has_property deleted "$TEMPFILE"
+result "$?" "Response property 'deleted' is unset"
 
-[ "$(cat "$BACKEND_FILE")" = "$(cat "$TEMPFILE")" ]
-result "$?" "Backend file contains response body"
+# Created value
+get_property GOT_CREATED created "$TEMPFILE" && [ "$GOT_CREATED" = "$CREATED" ]
+result "$?" "Response property 'created' is set value"
+
+# Updated value
+get_property GOT_UPDATED updated "$TEMPFILE" && [ "$GOT_UPDATED" = "$UPDATED" ]
+result "$?" "Response property 'updated' is set value"
+
+# Synced value
+get_property GOT_SYNCED synced "$TEMPFILE" && [ "$GOT_SYNCED" -gt "$UPDATED" ]
+result "$?" "Response property 'synced' is newer than 'updated'"
+
+# Date header
+[ -n "$GOT_SYNCED" ] && get_header GOT_DATE Date "$HEADFILE" \
+    && [ "$GOT_DATE" = "$(millisec2httpdate "$GOT_SYNCED")" ]
+result "$?" "Response header 'Date' agrees with property 'synced'"
+
+# Location header
+get_header GOT_LOCATION Location "$HEADFILE" && [ "$GOT_LOCATION" = "?id=$ID" ]
+result "$?" "Response header 'Location' contains '?id=...'"
+
+BACKEND_FILE="$DATA_ROOT/$ID.json"
+[ -e "$BACKEND_FILE" ] && [ "$(cat "$BACKEND_FILE")" = "$(cat "$TEMPFILE")" ]
+result "$?" "Backend file exists and contains response body"
 
 ###############################################################################
 
-echo '######################################################################' \
+warn '######################################################################' \
      '## Get note'
 
-TEMPFILE="$TEMPDIR/gotten.json"
-ID="$GOT_ID"
-[ -z "$ID" ] && die "Response 'id' value missing"
+SYNCED="$GOT_SYNCED"
+[ -z "$SYNCED" ] && die "Response property 'synced' value missing"
 
-echo '----------------------------------------'
-get_note_curl "$ID" | tee "$TEMPFILE"; echo
+TEMPFILE="$TEMPDIR/$REQCOUNT-gotten.json"
+HEADFILE="$TEMPDIR/$REQCOUNT-gotten.headers"
+REQCOUNT="$(( REQCOUNT + 1 ))"
+
+get_note_curl "$ID" 2>"$HEADFILE" >"$TEMPFILE"
+show_response "$HEADFILE" "$TEMPFILE"
 is_json_file "$TEMPFILE" || die 'Response is not JSON, did basic auth fail?'
-GOT_ID="$(jq -r .id <"$TEMPFILE")"
-GOT_TEXT="$(jq -r .text <"$TEMPFILE")"
-GOT_UPDATED="$(jq -r .updated <"$TEMPFILE")"
-BACKEND_FILE="$DATA_ROOT/_$ID.json"
-echo '----------------------------------------'
 
-[ "$ID" = "$GOT_ID" ]
-result "$?" "Response 'id' has specified value"
+# Check properties
+has_properties id text created updated synced <"$TEMPFILE"
+result "$?" "Response contain only 'id', 'text', 'created', 'update' and 'synced'"
 
-[ "$TEXT" = "$GOT_TEXT" ]
-result "$?" "Response 'text' has specified value"
+# Id value
+get_property GOT_ID id "$TEMPFILE" && [ "$GOT_ID" = "$ID" ]
+result "$?" "Response property 'id' is set value"
 
-[ "$UPDATED" = "$GOT_UPDATED" ]
-result "$?" "Response 'updated' has specified value"
+# Text value
+get_property GOT_TEXT text "$TEMPFILE" && [ "$GOT_TEXT" = "$TEXT" ]
+result "$?" "Response property 'text' is set value"
 
-[ -e "$BACKEND_FILE" ]
-result "$?" "Backend file still exists"
+# Deleted value
+! has_property deleted "$TEMPFILE"
+result "$?" "Response property 'deleted' is unset"
 
-[ "$(cat "$BACKEND_FILE")" = "$(cat "$TEMPFILE")" ]
-result "$?" "Backend file still contains response body"
+# Created value
+get_property GOT_CREATED created "$TEMPFILE" && [ "$GOT_CREATED" = "$CREATED" ]
+result "$?" "Response property 'created' is set value"
+
+# Updated value
+get_property GOT_UPDATED updated "$TEMPFILE" && [ "$GOT_UPDATED" = "$UPDATED" ]
+result "$?" "Response property 'updated' is set value"
+
+# Synced value
+get_property GOT_SYNCED synced "$TEMPFILE" && [ "$GOT_SYNCED" = "$SYNCED" ]
+result "$?" "Response property 'synced' is same as 'synced' returned by create note"
+
+# Date header
+[ -n "$GOT_SYNCED" ] && get_header GOT_DATE Date "$HEADFILE" \
+    && [ "$GOT_DATE" = "$(millisec2httpdate "$GOT_SYNCED")" ]
+result "$?" "Response header 'Date' agrees with property 'synced'"
+
+# Location header
+! has_header Location "$HEADFILE"
+result "$?" "Response header 'Location' should be unset"
+
+BACKEND_FILE="$DATA_ROOT/$ID.json"
+[ -e "$BACKEND_FILE" ] && [ "$(cat "$BACKEND_FILE")" = "$(cat "$TEMPFILE")" ]
+result "$?" "Backend file exists and contains response body"
 
 ###############################################################################
 
-echo '######################################################################' \
+warn '######################################################################' \
      '## List notes'
 
-TEMPFILE="$TEMPDIR/list.json"
+TEMPFILE="$TEMPDIR/$REQCOUNT-list.json"
+HEADFILE="$TEMPDIR/$REQCOUNT-list.headers"
+REQCOUNT="$(( REQCOUNT + 1 ))"
 
-echo '----------------------------------------'
-list_notes_curl | tee "$TEMPFILE"; echo
+list_notes_curl 2>"$HEADFILE" >"$TEMPFILE" ||:
+show_response "$HEADFILE" "$TEMPFILE"
 is_json_file "$TEMPFILE" || die 'Response is not JSON, did basic auth fail?'
-echo '----------------------------------------'
+
+# Check properties
+has_properties list <"$TEMPFILE"
+result "$?" "Response contains only property 'list'"
 
 jq -e '.list | type == "array"' "$TEMPFILE" >/dev/null
-result "$?" "Response 'list' is array"
+result "$?" "Response property 'list' is array"
 
-jq -e '.list | all(keys == ["id", "updated"])' "$TEMPFILE" >/dev/null
-result "$?" "Response 'list' contains only { \"id\":..., \"updated\":... }"
+jq -e '.list | all(keys == ["id", "synced"])' "$TEMPFILE" >/dev/null
+result "$?" "Response property 'list' contains only { \"id\":..., \"synced\":... }"
 
-jq -e ".list | any(.id == \"$ID\")" "$TEMPFILE" >/dev/null
-result "$?" "Response 'list' contains metadata for new note"
+jq -e ".list | any(.id == \"$ID\" and .synced == $SYNCED)" "$TEMPFILE" \
+   >/dev/null
+result "$?" "Response property 'list' contains metadata for new note"
 
-jq -e ".list | any(.id == \"$ID\" and .updated == $UPDATED)" \
-   "$TEMPFILE" >/dev/null
-result "$?" "Metadata for new note has correct 'updated'"
-
-jq -e '.list == (.list | sort_by(-.updated, .id))' \
-   "$TEMPFILE" >/dev/null
-result "$?" "Response 'list' is descending sorted by 'updated', then 'id'"
+# FIXME: What should 'Date' header be here? Add test for it!
 
 ###############################################################################
 
-echo '######################################################################' \
+warn '######################################################################' \
+     "## List notes (with 'since' argument)"
+
+TEMPFILE="$TEMPDIR/$REQCOUNT-list.json"
+HEADFILE="$TEMPDIR/$REQCOUNT-list.headers"
+REQCOUNT="$(( REQCOUNT + 1 ))"
+
+list_notes_curl "$SYNCED" 2>"$HEADFILE" >"$TEMPFILE"
+show_response "$HEADFILE" "$TEMPFILE"
+is_json_file "$TEMPFILE" || die 'Response is not JSON, did basic auth fail?'
+
+# Check properties
+has_properties list since <"$TEMPFILE"
+result "$?" "Response contains only property 'list' and 'since'"
+
+jq -e '.list | type == "array"' "$TEMPFILE" >/dev/null
+result "$?" "Response property 'list' is array"
+
+jq -e '.list | length == 1' "$TEMPFILE" >/dev/null
+result "$?" "Response property 'list' has single element"
+
+jq -e '.list | all(keys == ["id", "synced"])' "$TEMPFILE" >/dev/null
+result "$?" "Response property 'list' contains only { \"id\":..., \"synced\":... }"
+
+jq -e ".list | any(.id == \"$ID\" and .synced == $SYNCED)" "$TEMPFILE" \
+   >/dev/null
+result "$?" "Response property 'list' contains metadata for new note"
+
+# FIXME: What should 'Date' header be here? Add test for it!
+
+###############################################################################
+
+warn '######################################################################' \
      '## Update note'
 
 TEXT='Hello New World!'
 UPDATED="$(date +%s%3N)"                       # javascript-style epoch (in ms)
-sprintf REQ '{"id":"%s","text":"%s","updated":%s}' "$ID" "$TEXT" "$UPDATED"
-TEMPFILE="$TEMPDIR/updated.json"
+sprintf REQ '{"id":"%s","text":"%s","created":%s,"updated":%s,"synced":%s}' \
+    "$ID" "$TEXT" "$CREATED" "$UPDATED" "$SYNCED"
 
-echo '----------------------------------------'
-update_note_curl "$ID" "$REQ" | tee "$TEMPFILE"; echo
+TEMPFILE="$TEMPDIR/$REQCOUNT-updated.json"
+HEADFILE="$TEMPDIR/$REQCOUNT-updated.headers"
+REQCOUNT="$(( REQCOUNT + 1 ))"
+
+update_note_curl "$ID" "$REQ" 2>"$HEADFILE" >"$TEMPFILE"
+show_response "$HEADFILE" "$TEMPFILE"
 is_json_file "$TEMPFILE" || die 'Response is not JSON, did basic auth fail?'
-GOT_ID="$(jq -r .id <"$TEMPFILE")"
-GOT_TEXT="$(jq -r .text <"$TEMPFILE")"
-GOT_UPDATED="$(jq -r .updated <"$TEMPFILE")"
-BACKEND_FILE="$DATA_ROOT/_$ID.json"
-echo '----------------------------------------'
 
-[ "$ID" = "$GOT_ID" ]
-result "$?" "Response 'id' has specified value"
+# Check properties
+has_properties id text created updated synced <"$TEMPFILE"
+result "$?" "Response contain only 'id', 'text', 'created', 'update' and 'synced'"
 
-[ "$TEXT" = "$GOT_TEXT" ]
-result "$?" "Response 'text' has specified value"
+# Id value
+get_property GOT_ID id "$TEMPFILE" && [ "$GOT_ID" = "$ID" ]
+result "$?" "Response property 'id' is set value"
 
-[ "$UPDATED" = "$GOT_UPDATED" ]
-result "$?" "Response 'updated' has specified value"
+# Text value
+get_property GOT_TEXT text "$TEMPFILE" && [ "$GOT_TEXT" = "$TEXT" ]
+result "$?" "Response property 'text' is set value"
 
-[ -e "$BACKEND_FILE" ]
-result "$?" "Backend file still exists"
+# Deleted value
+! has_property deleted "$TEMPFILE"
+result "$?" "Response property 'deleted' is unset"
 
-[ "$(cat "$BACKEND_FILE")" = "$(cat "$TEMPFILE")" ]
-result "$?" "Backend file contains update response body"
+# Created value
+get_property GOT_CREATED created "$TEMPFILE" && [ "$GOT_CREATED" = "$CREATED" ]
+result "$?" "Response property 'created' is set value"
+
+# Updated value
+get_property GOT_UPDATED updated "$TEMPFILE" && [ "$GOT_UPDATED" = "$UPDATED" ]
+result "$?" "Response property 'updated' is set value"
+
+# Synced value
+get_property GOT_SYNCED synced "$TEMPFILE" && [ "$GOT_SYNCED" -gt "$UPDATED" ]
+result "$?" "Response property 'synced' is newer than 'updated'"
+
+# Date header
+[ -n "$GOT_SYNCED" ] && get_header GOT_DATE Date "$HEADFILE" \
+    && [ "$GOT_DATE" = "$(millisec2httpdate "$GOT_SYNCED")" ]
+result "$?" "Response header 'Date' agrees with property 'synced'"
+
+# Location header
+! has_header Location "$HEADFILE"
+result "$?" "Response header 'Location' should be unset"
+
+BACKEND_FILE="$DATA_ROOT/$ID.json"
+[ -e "$BACKEND_FILE" ] && [ "$(cat "$BACKEND_FILE")" = "$(cat "$TEMPFILE")" ]
+result "$?" "Backend file exists and contains response body"
 
 ###############################################################################
 
-echo '######################################################################' \
+warn '######################################################################' \
+     '## Get note (again)'
+
+SYNCED="$GOT_SYNCED"
+[ -z "$SYNCED" ] && die "Response property 'synced' value missing"
+
+TEMPFILE="$TEMPDIR/$REQCOUNT-gotten.json"
+HEADFILE="$TEMPDIR/$REQCOUNT-gotten.headers"
+REQCOUNT="$(( REQCOUNT + 1 ))"
+
+get_note_curl "$ID" 2>"$HEADFILE" >"$TEMPFILE"
+show_response "$HEADFILE" "$TEMPFILE"
+is_json_file "$TEMPFILE" || die 'Response is not JSON, did basic auth fail?'
+
+# Check properties
+has_properties id text created updated synced <"$TEMPFILE"
+result "$?" "Response contain only 'id', 'text', 'created', 'update' and 'synced'"
+
+# Id value
+get_property GOT_ID id "$TEMPFILE" && [ "$GOT_ID" = "$ID" ]
+result "$?" "Response property 'id' is set value"
+
+# Text value
+get_property GOT_TEXT text "$TEMPFILE" && [ "$GOT_TEXT" = "$TEXT" ]
+result "$?" "Response property 'text' is set value"
+
+# Deleted value
+! has_property deleted "$TEMPFILE"
+result "$?" "Response property 'deleted' is unset"
+
+# Created value
+get_property GOT_CREATED created "$TEMPFILE" && [ "$GOT_CREATED" = "$CREATED" ]
+result "$?" "Response property 'created' is set value"
+
+# Updated value
+get_property GOT_UPDATED updated "$TEMPFILE" && [ "$GOT_UPDATED" = "$UPDATED" ]
+result "$?" "Response property 'updated' is set value"
+
+# Synced value
+get_property GOT_SYNCED synced "$TEMPFILE" && [ "$GOT_SYNCED" = "$SYNCED" ]
+result "$?" "Response property 'synced' is same as 'synced' returned by create note"
+
+# Date header
+[ -n "$GOT_SYNCED" ] && get_header GOT_DATE Date "$HEADFILE" \
+    && [ "$GOT_DATE" = "$(millisec2httpdate "$GOT_SYNCED")" ]
+result "$?" "Response header 'Date' agrees with property 'synced'"
+
+# Location header
+! has_header Location "$HEADFILE"
+result "$?" "Response header 'Location' should be unset"
+
+BACKEND_FILE="$DATA_ROOT/$ID.json"
+[ -e "$BACKEND_FILE" ] && [ "$(cat "$BACKEND_FILE")" = "$(cat "$TEMPFILE")" ]
+result "$?" "Backend file exists and contains response body"
+
+###############################################################################
+
+warn '######################################################################' \
      '## Delete note'
 
-TEMPFILE="$TEMPDIR/deleted.json"
+TEMPFILE="$TEMPDIR/$REQCOUNT-deleted.json"
+HEADFILE="$TEMPDIR/$REQCOUNT-deleted.headers"
+REQCOUNT="$(( REQCOUNT + 1 ))"
 
-echo '----------------------------------------'
-delete_note_curl "$ID" | tee "$TEMPFILE"; echo
-is_empty_file "$TEMPFILE" || die 'Response is not empty, did basic auth fail?'
-BACKEND_FILE="$DATA_ROOT/_$ID.json"
-echo '----------------------------------------'
+delete_note_curl "$ID" 2>"$HEADFILE" >"$TEMPFILE"
+show_response "$HEADFILE" "$TEMPFILE"
+is_json_file "$TEMPFILE" || die 'Response is not JSON, did basic auth fail?'
 
-[ -e "$TEMPFILE" ] && [ ! -s "$TEMPFILE" ]
-result "$?" "Response does not contain body"
+# Check properties
+has_properties id deleted synced <"$TEMPFILE"
+result "$?" "Response contain only 'id', 'deleted' and 'synced'"
 
-[ ! -e "$BACKEND_FILE" ]
-result "$?" "Backend file has been deleted"
+# Id value
+get_property GOT_ID id "$TEMPFILE" && [ "$GOT_ID" = "$ID" ]
+result "$?" "Response property 'id' is set value"
+
+# Text value
+! has_property text "$TEMPFILE"
+result "$?" "Response property 'text' is unset"
+
+# Deleted value
+get_property GOT_DELETED deleted "$TEMPFILE" && [ "$GOT_DELETED" = "true" ]
+result "$?" "Response property 'deleted' is true"
+
+# Created value
+! has_property created "$TEMPFILE"
+result "$?" "Response property 'created' is unset"
+
+# Updated value
+! has_property updated "$TEMPFILE"
+result "$?" "Response property 'updated' is unset"
+
+# Synced value
+get_property GOT_SYNCED synced "$TEMPFILE" && [ "$GOT_SYNCED" -gt "$SYNCED" ]
+result "$?" "Response property 'synced' is newer than previous 'synced'"
+
+# Date header
+[ -n "$GOT_SYNCED" ] && get_header GOT_DATE Date "$HEADFILE" \
+    && [ "$GOT_DATE" = "$(millisec2httpdate "$GOT_SYNCED")" ]
+result "$?" "Response header 'Date' agrees with property 'synced'"
+
+# Location header
+! has_header Location "$HEADFILE"
+result "$?" "Response header 'Location' should be unset"
+
+BACKEND_FILE="$DATA_ROOT/$ID.json"
+[ -e "$BACKEND_FILE" ] && [ "$(cat "$BACKEND_FILE")" = "$(cat "$TEMPFILE")" ]
+result "$?" "Backend file exists and contains response body"
 
 ###############################################################################
 
-echo '----------------------------------------'
+warn '######################################################################' \
+     '## Get note (again)'
+
+SYNCED="$GOT_SYNCED"
+[ -z "$SYNCED" ] && die "Response property 'synced' value missing"
+
+TEMPFILE="$TEMPDIR/$REQCOUNT-gotten.json"
+HEADFILE="$TEMPDIR/$REQCOUNT-gotten.headers"
+REQCOUNT="$(( REQCOUNT + 1 ))"
+
+get_note_curl "$ID" 2>"$HEADFILE" >"$TEMPFILE"
+show_response "$HEADFILE" "$TEMPFILE"
+is_json_file "$TEMPFILE" || die 'Response is not JSON, did basic auth fail?'
+
+# Check properties
+has_properties id deleted synced <"$TEMPFILE"
+result "$?" "Response contain only 'id', 'deleted' and 'synced'"
+
+# Id value
+get_property GOT_ID id "$TEMPFILE" && [ "$GOT_ID" = "$ID" ]
+result "$?" "Response property 'id' is set value"
+
+# Text value
+! has_property updated "$TEMPFILE"
+result "$?" "Response property 'text' is unset"
+
+# Deleted value
+get_property GOT_DELETED deleted "$TEMPFILE" && [ "$GOT_DELETED" = "true" ]
+result "$?" "Response property 'deleted' is true"
+
+# Created value
+! has_property created "$TEMPFILE"
+result "$?" "Response property 'created' is unset"
+
+# Updated value
+! has_property updated "$TEMPFILE"
+result "$?" "Response property 'updated' is unset"
+
+# Synced value
+get_property GOT_SYNCED synced "$TEMPFILE" && [ "$GOT_SYNCED" = "$SYNCED" ]
+result "$?" "Response property 'synced' is same as 'synced' returned by create note"
+
+# Date header
+[ -n "$GOT_SYNCED" ] && get_header GOT_DATE Date "$HEADFILE" \
+    && [ "$GOT_DATE" = "$(millisec2httpdate "$GOT_SYNCED")" ]
+result "$?" "Response header 'Date' agrees with property 'synced'"
+
+# Location header
+! has_header Location "$HEADFILE"
+result "$?" "Response header 'Location' should be unset"
+
+BACKEND_FILE="$DATA_ROOT/$ID.json"
+[ -e "$BACKEND_FILE" ] && [ "$(cat "$BACKEND_FILE")" = "$(cat "$TEMPFILE")" ]
+result "$?" "Backend file exists and contains response body"
+
+###############################################################################
+
 done_testing
 
 #EOF

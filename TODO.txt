@@ -195,7 +195,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    const newest = Math.max(since || 0, ...remoteNotes.map(r => r.synced))
    localStorage.setItem(CURSOR_KEY, String(newest))
    ----------------------------------------
-** TODO API2: Change list response to (is shorter, emphasises non-sortedness).
+** TODO API: Change list response to (is shorter, emphasises non-sortedness).
    ----------------------------------------
    "list": {
      "fhXt0qjgDMs": { "updated": 1792475078800 },
