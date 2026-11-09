@@ -3,31 +3,44 @@ Author: Zrajm
 Favicon: ../www/baremark.svg
 License: <a href="https://gnu.org/licenses/gpl-2.0.html">GNU General Public License, version 2</a>.
 Created: 2026-10-15 01:09:58+02:00
-Updated: 2026-11-05 12:28:50+01:00
+Updated: 2026-11-06 05:06:19+01:00
 -->
 
 # Nimnote API
 
-> This API is intentionally kept very simple. Both client and server are meant
-> to have a complete copy of the current data, but any more advanced
-> functionality is solely the responsibility of the client, and is expected to
-> be implemented on the client-side only. **NOTE: *This API is still in beta,
-> and might change.***
+> This is a REST API for storing simple JSON note objects. The API is
+> intentionally kept very simple. Both client and server are meant to have a
+> complete copy of the current data. Any more advanced functionality is solely
+> the responsibility of the client, and is expected to be implemented
+> client-side only. **NOTE: *This API is still in beta, and might change.***
 
 <toc heading=Content upto=2 class=toc>
 
-This is a REST API for storing JSON Nimnote objects. It is a key-value storage
-(where the key is a note `id`, and value a JSON object representing the note)
-supporting all basic CRUD operations including: [creating][create],
-[getting][get], [updating][update] and [deleting][delete] notes. There's also a
-[listing][list] operation, used in initial fetching, and periodic syncing, of
-notes.
+This is a key--value storage, where the key is a note [`id`], and the value a
+JSON object describing the note. It supports all basic CRUD operations for
+[creating], [getting], [updating] and [deleting] notes, as well as for [listing
+notes].
+
+<div></div>
+
+The API endpoint is: `api/notes`, and the specific HTTP method and query string
+defines what action to perform:
+
+| For        | Method   | Query String        | Body | On Success    | Response       |
+|------------|----------|---------------------|------|---------------|----------------|
+| [listing]  | `GET`    | (`since=TIMESTAMP`) | –    | `200 OK`      | list, unsorted |
+| [creating] | `POST`   | `id=ID`             | note | `201 Created` | note           |
+| [getting]  | `GET`    | `id=ID`             | –    | `200 OK`      | note           |
+| [updating] | `PUT`    | `id=ID`             | note | `200 OK`      | note           |
+| [deleting] | `DELETE` | `id=ID`             | –    | `200 OK`      | note tombstone |
+
+<div></div>
 
 Request and response bodies, when present, always consist of a single
 UTF8-encoded JSON object. Server responses with a body have the header
 `Content-Type: application/json`. Whether or not the client includes `Accept`
-and `Content-Type` headers in the request is option, as the server responses
-*always* are in JSON format.
+and `Content-Type` headers in the request is optional, as server responses
+always are in JSON format.
 
 <div></div>
 
@@ -36,184 +49,51 @@ data---which is under version control, and thus can always be recovered---is
 thought of as expendable. Thus, if there are syncing conflicts, data from the
 local client will always overwrite data already present on server.
 
-
-[Anatomy of a Server-Side Note]: #anatomy-of-a-server-side-note
-# Anatomy of a Server-Side Note
-
-There are two types of note objects: *[\(living\) notes][note]* and *[note
-tombstones][tombstone]*.
-
-[note]: #note
-[tombstone]: #tombstone
-
-+ [#note] **Living notes** are currently existing and active notes. They have
-  the properties: [`id`], [`text`], [`created`], [`updated`] and [`synced`].
-  These properties are all set by the client, except for the `synced` property
-  which is created/updated by the server when a note is [created][create],
-  [updated][update] or [deleted][delete].
-+ [#tombstone] **Note tombstones** represent deleted, inactive notes. They have
-  the properties [`id`], [`deleted`] and [`synced`]. On deletion, all
-  content-related properties are removed (retaining only the syncing properties
-  `id` and `synced`) and `deleted: true` is added.---Tombstones exist to allow
-  note deletions to propagate to all clients during sync in the same way as
-  edits. (The `id`s of deleted notes are not reused for new notes. See also
-  [FUTURE: undelete][undelete].)
-
-Note example:
-
-```json
-{
-  "created": 1793555563293,
-  "id": "SpV4flgaxtKL",
-  "synced": 1793555563507,
-  "text": "Hello World!",
-  "updated": 1793555563293
-}
-```
-
-
-Tombstone example:
-
-```json
-{
-  "deleted": true,
-  "id": "SpV4flgaxtKL",
-  "synced": 1793555566086
-}
-```
-
-
-[properties]: #properties
-## Properties
-
-**NOTE:** Notes may only contain the properties (and [values][property values])
-described in this document. Undocumented properties or values are rejected by
-the server. Omitting required properties is likewise not allowed.---If a client
-makes use of additional properties locally (for example, `dirty` for notes
-which have been modified by the user) care should be taken not to include these
-when pushing the note to the server.
-
-Properties used in [note] and [tombstone] objects:
-
-- [#id] `id` ([id-string]): Unique note identifier string---The `id` is
-  provided by the client when the note is first [created][create], and each
-  note has its own unique and unchangeable `id` which persists throughout its
-  lifetime.
-- [#text] `text` ([UTF8-string]): Note body text---This is the main text of the
-  note. Content is expected to be Markdown formatted.
-- [#deleted] `deleted` ([Boolean]): Marks a [tombstone]---If present, it is
-  always set to `true`, and all other properties except `id` and `synced` are
-  absent. This indicates that the note has been deleted. Such note tombstones
-  are needed to propagate note deletions to all clients. (Notes that have been
-  deleted in this fashion are not shown to the user.)
-- [#created] `created` ([timestamp]): The time (according to the client) when
-  the note was first created by the user---The client is expected to provide
-  the same `created` value every time the note is pushed to the server.
-- [#updated] `updated` ([timestamp]): The time (according to the client) when
-  the user last edited the note---The client is expected to provide a new
-  `updated` value whenever the note is pushed to the server.
-- [#synced] `synced` ([timestamp]): The time (according to the server) when the
-  note (or tombstone) object was last pushed to the server---This property is
-  also returned when [listing notes][list], and is used for synchronizing notes
-  between server and client. The server-side (rather than client) clock is used
-  for consistency, so as to avoid a badly set clock messing up the sync.
-
-**NOTE:** No property indicates the note title or name. *This is by design.*
-Clients that desire a note title should use the first non-blank line of the
-`text` property.
-
-[`created`]: #created
-[`deleted`]: #deleted
-[`id`]: #id
-[`synced`]: #synced
-[`text`]: #text
-[`updated`]: #updated
-
-
-[property values]: #property-values
-## Property Values
-
-- [#boolean] **Boolean**---`true` or `false`. Used by the [`deleted`] property.
-- [#id-string] **ID-string**---A random 12-character URL-safe base64-encoded
-  string, containing 72 bits of randomness. (It can only contain upper and
-  lower case A--Z, digits, underscore and hyphen, matching the regex
-  `/^[a-zA-Z0-9_-]{12}$/`). Used by the [`id`] property.
-- [#timestamp] **Timestamp**---An integer counting the milliseconds since the
-  Unix epoch (1970-01-01 00:00:00 UTC), à la Javascript's `Date.now()`
-  function. A timestamp may be negative (for dates before 1970). Used by the
-  [`created`], [`updated`] and [`synced`] properties.
-- [#utf8-string] **UTF8-string**---Any UTF-8 string. The value of these string
-  properties are limited in size to a maximum 10 MiB (or 10,485,760 bytes).
-  Used by the [`text`] property.
-
-[boolean]: #boolean
-[id-string]: #id-string
-[timestamp]: #timestamp
-[utf8-string]: #utf8-string
-
-
-[timestamp conversions]: #timestamp-conversions
-## Timestamp Conversions
-
-Here are some shell commands working with [timestamps][timestamp] (GNU `date`
-is assumed).
-
-Output the current time as a timestamp:
-
-```console
-$ date +%s%3N
-1792483973311
-```
-
-Convert timestamp to something human-readable:
-
-```console
-$ date --rfc-3339=ns -d"@$(echo 'scale=3; 1792483973311 / 1000'|bc -l)"
-2026-10-20 10:12:53.311000000+02:00
-```
-
-Shorter command to do the same, using only second precision:
-
-```console
-$ date --rfc-3339=s -d"@$((1792483973311 / 1000))"
-2026-10-20 10:12:53+02:00
-```
-
-
-[API calls]: #api-calls
-# API Calls
-
-API endpoint: `api/notes`.
-
-The HTTP method and query string specify what action the server will perform on
-the given note.
-
-| Does     | Method   | Query String        | Body | On Success    | Response       |
-|----------|----------|---------------------|------|---------------|----------------|
-| [List]   | `GET`    | [`since=TIMESTAMP`] | –    | `200 OK`      | list, unsorted |
-| [Get]    | `GET`    | `id=ID`             | –    | `200 OK`      | note           |
-| [Create] | `POST`   | `id=ID`             | note | `201 Created` | note           |
-| [Update] | `PUT`    | `id=ID`             | note | `200 OK`      | note           |
-| [Delete] | `DELETE` | `id=ID`             | –    | `200 OK`      | note tombstone |
-
 <div></div>
 
-(For readability, server responses below are prettified & indented. The actual
-server responses, however, contain no superfluous whitespace.)
+(For readability, server responses in this document are prettified & indented.
+The actual server responses do not contain this unnecessary whitespace.)
 
 
-[list]: #list
-## List
+[how to list the notes]: #how-to-list-notes
+# How to List the Notes
 
-`GET` request, optional query string `since=TIMESTAMP`, no request body. If the
-query string `since=TIMESTAMP` is given, list note and tombstone objects with a
-`synced` value equal to or newer than `TIMESTAMP` will be listed. Without
-`since` all notes and tombstones are listed.
+The [listing] operation is used by the client to both to initially fetch all
+the notes, and for periodic syncing. It returns the bare minimum of data needed
+to be able to determine whether the local version is the same as the one stored
+on the server, or whether that note needs to be fetched again.
 
-On success, returns status `200 OK` and JSON response containing an object with
-a `list` property, its value is an array containing objects with the [`id`] and
-[`synced`] properties (one for each note/tombstone) on the server. This array
-is *unsorted.*
+
+[list properties]: #list-properties
+## List Properties
+
+- [#list-prop] `list` (array of objects describing a [note]/[tombstone]):
+  <ul style="margin-top:0;margin-bottom:0">
+    <li>`id` ([id-string]): A note's [`id`].
+    <li>`synced` ([timestamp]): A note's [`synced`] vale.
+  </ul>
+- [#since] `since` ([timestamp], optional): Reflects the `since` value given in
+  the query string when [listing the notes][listing]---This property is only
+  present if a `since` query string parameter was present in the request.
+
+[`since`]: #since
+[`list`]: #list-prop
+
+
+[listing]: #listing-notes
+[listing notes]: #listing-notes
+## Listing Notes
+
+`GET` request, optional query string `since=TIMESTAMP`, no request body. If
+`since` is specified, then only notes (and tombstones) with a [`synced`]
+property equal to or newer than [timestamp] are included in the listing.
+Without `since` all notes and tombstones are listed.
+
+On success, returns status `200 OK` and a JSON response containing an object
+with a `list` property, the value of which is an array of objects with the
+properties [`id`] and [`synced`] set (one object for each note/tombstone on the
+server), and an optional [`since`] property (included only if [`since`] was
+specified query string request). The `list` array is *unsorted.*
 
 On failure, returns status `400 Bad Request` if given a non-numeric `since`
 value, or if *both* `since` and `id` are provided.
@@ -240,8 +120,8 @@ server: lighttpd/1.4.63
 }
 ```
 
-And, using the `since` query string parameter:
-
+Or, using the `since` query string parameter to list only the notes which have
+been updated on the server since the specified time:
 
 ```console
 $ curl -iu"$USER:$PASSWORD" \
@@ -277,8 +157,104 @@ Content-Type: application/json
 ```
 
 
-[get]: #get
-## Get
+[Anatomy of a Server-Side Note]: #anatomy-of-a-server-side-note
+# Anatomy of a Server-Side Note
+
+There are two types of note objects: *[\(living\) notes][note]* and *[note
+tombstones][tombstone]*.
+
+[note]: #note
+[tombstone]: #tombstone
+
++ [#note] **Living notes** are currently existing and active notes. They have
+  the properties: [`id`], [`text`], [`created`], [`updated`] and [`synced`].
+  These properties are all set by the client, except for `synced`, which is
+  created/updated by the server when [creating], [updating], or [deleting] a
+  note.
++ [#tombstone] **Note tombstones** represent deleted, inactive notes. A
+  tombstone have the properties [`id`], [`deleted`] and [`synced`]. On
+  deletion, all content-related properties are removed (retaining only the
+  properties `id` and `synced`, which are needed for syncing) and `deleted:
+  true` is added.---Tombstones exist to let note deletions propagate to all
+  clients (just like edits) during sync. (The `id`s of deleted notes are never
+  reused, except---possibly, in the future---if a note is
+  [undeleted][undelete].) Currently the tombstones are kept around
+  indefinitely, but this might change in the future. Notes which have been
+  deleted are not shown in the user interface.
+
+Note example:
+
+```json
+{
+  "created": 1793555563293,
+  "id": "SpV4flgaxtKL",
+  "synced": 1793555563507,
+  "text": "Hello World!",
+  "updated": 1793555563293
+}
+```
+
+
+Tombstone example:
+
+```json
+{
+  "deleted": true,
+  "id": "SpV4flgaxtKL",
+  "synced": 1793555566086
+}
+```
+
+
+[note properties]: #note-properties
+## Note Properties
+
+**NOTE:** Notes may only use the property names (and [values]) described in
+this document. Undocumented properties or values are rejected by the server.
+Omitting required properties is likewise not allowed.---If a client makes use
+of additional properties locally (for example, `dirty` for notes which have
+been modified by the user) care should be taken not to include these when
+pushing the note to the server.
+
+Properties used in [note] and [tombstone] objects:
+
+- [#id] `id` ([id-string]): Unique note identifier string---The `id` is
+  provided by the client when first [creating] the note, and thereafter each
+  note has its own unique and unchangeable `id` which persists throughout its
+  lifetime.
+- [#text] `text` ([UTF8-string]): Note body text---This is the main text of the
+  note. Content is expected to be Markdown formatted.
+- [#deleted] `deleted` ([Boolean]): Marks a [tombstone]---If present, it is
+  always set to `true`, and all other properties except `id` and `synced` are
+  absent. This indicates that the note has been deleted. Such note tombstones
+  are needed to propagate note deletions to all clients. (Notes that have been
+  deleted in this fashion are not shown to the user.)
+- [#created] `created` ([timestamp]): The time (according to the client) when
+  the note was first created by the user---The client is expected to provide
+  the same `created` value every time the note is pushed to the server.
+- [#updated] `updated` ([timestamp]): The time (according to the client) when
+  the user last edited the note---The client is expected to provide a new
+  `updated` value whenever the note is pushed to the server.
+- [#synced] `synced` ([timestamp]): The time (according to the server) when the
+  note (or tombstone) object was last pushed to the server---This property is
+  also returned when [listing notes], and is used for synchronizing notes
+  between server and client. The server-side (rather than client) clock is used
+  for consistency, so as to avoid a badly set clock messing up the sync.
+
+**NOTE:** No property indicates the note title or name. *This is by design.*
+Clients that desire a note title should use the first non-blank line of the
+`text` property.
+
+[`created`]: #created
+[`deleted`]: #deleted
+[`id`]: #id
+[`synced`]: #synced
+[`text`]: #text
+[`updated`]: #updated
+
+
+[getting]: #fetching-a-note
+## Fetching a Note
 
 `GET` request, query string `id=ID`, no request body.
 
@@ -330,13 +306,14 @@ Content-Type: application/json
 ```
 
 
-[create]: #create
-## Create
+[creating]: #creating-a-note
+## Creating a Note
 
 `POST` request, query string `id=ID`, request body is a JSON object with the
 desired note properties. The request must contain the properties [`id`],
 [`text`], [`created`] and [`updated`] (the `id` property must be the same in
-the query string and the request body).
+the query string and the request body). The [`synced`] property may not appear
+in the request.
 
 On success, returns status `201 Created` and a JSON response containing the
 newly created note object. This includes all the properties submitted in the
@@ -422,8 +399,8 @@ Content-Type: application/json
 ```
 
 
-[update]: #update
-## Update
+[updating]: #updating-a-note
+## Updating a Note
 
 `PUT` request, query string `id=ID`, request body is a JSON object with the
 desired note properties. The request must contain the properties [`id`],
@@ -503,20 +480,16 @@ Content-Type: application/json
 ```
 
 
-[delete]: #delete
-## Delete
+[deleting]: #deleting-a-note
+## Deleting a Note
 
 `DELETE` request, query string `id=ID`, no request body.
 
-On success, returns status `200 OK` and a JSON response containing a tombstone
-object for the deleted note. The tombstone object only retains `id` and
-`synced` values of the original note, and adds [`deleted: true`][`deleted`]
-property.
-
-Note tombstones are used to propagate the deletion to other clients during
-sync. Currently the tombstones are kept around indefinitely, but this might
-change in the future. Notes which have been deleted are not shown in the user
-interface.
+On success, returns status `200 OK` and a JSON response containing a
+[tombstone] object for the deleted note. All properties except `id` and
+`synced` are removed from the original note, and [`deleted: true`][`deleted`]
+is added (`synced` is updated in the same way as when [creating] or [updating]
+a note).
 
 On failure, returns status `400 Bad Request` if the `id` value is badly
 formatted or not provided, or status `404 Not Found` if the given note does not
@@ -555,6 +528,65 @@ Content-Type: application/json
   "id": "SpV4flgaxtKL",
   "synced": 1793555566086
 }
+```
+
+
+[property values]: #types-of-values
+[values]: #types-of-values
+# Types of Values
+
+These are the different types of values used by the Nimnote API.
+
+- [#boolean] **Boolean**---`true` or `false`.---This value type is used in the
+  note property [`deleted`] (which is used to indicate [note
+  tombstones][tombstone]).
+- [#id-string] **ID-string**---A random 12-character URL-safe base64-encoded
+  string, containing 72 bits of randomness. (It can only contain upper and
+  lower case A--Z, digits, underscore and hyphen, matching the regex
+  `/^[a-zA-Z0-9_-]{12}$/`).---This value type is used by the note property
+  [`id`], and the query string parameter `id` (used when [getting], [creating],
+  [updating], and [deleting] notes).
+- [#timestamp] **Timestamp**---An integer counting the milliseconds since the
+  Unix epoch (1970-01-01 00:00:00 UTC), à la Javascript's `Date.now()`
+  function. A timestamp may be negative (for dates before 1970).---This value
+  type is used by the note properties [`created`], [`updated`], and [`synced`],
+  and also the property and query string parameter [`since`] (used when
+  [listing notes]).
+- [#utf8-string] **UTF8-string**---Any UTF8 string. The size of the property
+  value is limited to 10 MiB (or 10,485,760 bytes).---This value type is used
+  the note property [`text`].
+
+[boolean]: #boolean
+[id-string]: #id-string
+[timestamp]: #timestamp
+[utf8-string]: #utf8-string
+
+
+[timestamp conversions]: #timestamp-conversions
+# Timestamp Conversions
+
+Here are some shell commands working with [timestamps][timestamp] (GNU `date`
+is assumed).
+
+Output the current time as a timestamp:
+
+```console
+$ date +%s%3N
+1792483973311
+```
+
+Convert timestamp to something human-readable:
+
+```console
+$ date --rfc-3339=ns -d"@$(echo 'scale=3; 1792483973311 / 1000'|bc -l)"
+2026-10-20 10:12:53.311000000+02:00
+```
+
+Shorter command to do the same, using only second precision:
+
+```console
+$ date --rfc-3339=s -d"@$((1792483973311 / 1000))"
+2026-10-20 10:12:53+02:00
 ```
 
 
