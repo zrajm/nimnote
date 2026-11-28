@@ -127,7 +127,46 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    Deleted notes should not show up in the user interface.
 ** DONE Implement `since` for `list_notes()`
    CLOSED: [2026-11-05 Thu 09:19]
-* TODO Syncing procedure
+* TODO Simple, complete sync
+* TODO Progressive syncing
+  Progressing/incremental/partial sync.
+** TODO Garbage collection of tombstones
+   Past some certain timeout (a couple of weeks?) a full re-sync should be
+   required. (So that the server can get rid of old tombstones.)
+** TODO Change file schema
+   The following schema allows storage of note history, separate directories
+   'current' and 'deleted' notes (list with `since` parameter requires scanning
+   of both deleted and current, while list without the `since` parameter does
+   not have to scan the deleted notes).
+
+   ----------------------------------------
+   data/$USER/
+     current/<id>.json      -> ../history/<id>/<synced>.json   (live)
+     deleted/<id>.json      -> ../history/<id>/<synced>.json   (tombstone)
+     history/<id>/<synced>.json                                (immutable)
+     locks/<id>.lock                                           (flock target)
+   ----------------------------------------
+** TODO File locking
+   + Locking should have a timeout (after which an error is returned).
+   + Write operations should only lock the note being modified.
+   + Read operations should never lock each other (but should lock writes).
+   + Listing should lock all notes from writing for the duration (so that the
+     returned timestamp of the last modified note cannot be clobbered).
+** TODO API docs: Chapters on design choices
+   Describe deliberate design choices in separate chapters. For example:
+   + Conflict resolution (client have to solve everything)
+   + Idempotency
+   + File schema
+   + Note history
+   + Locking
+   + Encryption (when added)
+** TODO Add 'Quick Start Guide' to beginning of API README
+** TODO Use blob-friendlier file storage format
+   (See [[./concepts/blbo.md]].)
+** TODO Encryption
+   (See [[./concepts/encryption.md]].)
+** TODO Chunked encryption
+   (See [[./concepts/encryption.md::Chunked Encryption]].)
 ** TODO Use id + timestamps to write to file
    Every file should be stored as:
    ----------------------------------------
