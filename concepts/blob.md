@@ -8,6 +8,8 @@ Updated: 2026-11-28 00:49:34 +01:00
 
 # Blob Storage
 
+**Status:** UNIMPLEMENTED.
+
 > This is a description of a possible server-side format for storing notes.
 > (This is used by [Note Encryption](./encryption.html)).
 
@@ -22,7 +24,7 @@ header' (separated from the primary one by a blank line, so that HTTP will
 consider it part of the body), after another blank line comes the main content
 of the note. For example:
 
-~~~
+~~~http
 ID: Y-H55aCXeQOP
 Synced: 1795705723135
 
@@ -38,7 +40,7 @@ HTTP body (including the secondary headers) can be encrypted, leaving the
 stored files looking something along these lines ('Note-Key' is the key used
 to decrypt the note, the note key itself is encrypted with the Master Key).
 
-~~~
+~~~http
 ID: Y-H55aCXeQOP
 Synced: 1795705723135
 Note-Key: =](_k])`^B{/[;.3]d}D~=^M9D*gwoyUJPG+Np*R~kV9:...

@@ -3,17 +3,21 @@ Favicon: ../www/baremark.svg
 License: <a href="https://gnu.org/licenses/gpl-2.0.html">GNU General Public License, version 2</a>.
 Author: Zrajm
 Created: 2026-11-27 17:24:52 +01:00
-Updated: 2026-11-28 00:42:27 +01:00
+Updated: 2026-11-28 12:55:30 +01:00
 -->
 
-# Note Encryption
+# End-to-End Encryption
 
-> This is an outline for a possible approach to server-side note encryption. In
-> this schema, the sharing client responsible for all encryption/decryption,
-> while the server only handles encrypted data (and is unable to decrypt
-> anything on its own).---This schema is inspired by programs like *Bitwarden,
-> Standard Notes* and *1Password.* (This depends on [Blob
-> Storage](./blob.html).)
+**Status:** UNIMPLEMENTED.
+
+> This design makes it so that user data is readable *only to that user.* Even
+> if someone, somehow, is able to obtain a *complete dump* of all data on the
+> server, that information is undecipherable without the individual passwords
+> used to encrypt each note. And no password ever leaves the client.
+>
+> This protects the user from all snoopers, including the server owner, and any
+> attackers (even the police). Feature depends on [Blob Storage](./blob.html),
+> see also [Access Token Login](./login.html).
 
 <toc heading=Contents class=toc>
 
@@ -25,15 +29,33 @@ These are the keys and other snippets of information needed for
 encryption/decryption. All of these are created by the client.
 
 
+## Encryption API
+
+For the features described here to work, there must be APIs in place to provide
+the client with the following information:
+
+| API                | Value              | Encrypted                 | For            |
+|--------------------|--------------------|---------------------------|----------------|
+| `prelogin`         | **prelogin param** | no                        | anyone         |
+| `login` / `pubkey` | **public key**     | no                        | logged-in user |
+| `login`            | **private key**    | by **master key**         | own user       |
+| `login`            | **master key**     | by **key-encryption key** | own user       |
+| `login`            | **session token**  | no                        | own user       |
+
+
+
+
+
+
 ## Client-Side Data
 
 The following pieces of data are only stored on the client.
 
-1. **Password** (never leaves client) -- Used to generate **authkey** and
-   **KEK**.
-2. **KEK** (never leaves client) -- Used to decrypt the **Master Key** (fetched
-   from the server).
-3. **Authkey** (sent to server, but not stored there) -- This is the 'API
+1. **Password** (never leaves client) -- Used to generate **auth key** and
+   **key-encryption key**.
+2. **Key-encryption key** (never leaves client) -- Used to decrypt the **master
+   key** (fetched from the server).
+3. **Auth Key** (sent to server, but not stored there) -- This is the 'API
    password' it sent to the server when logging in. The server hashes it and
    compares it to a previously stored hash, then immediately throws it away.
 
@@ -43,16 +65,16 @@ The following pieces of data are only stored on the client.
 All pieces of information stored on the server is encrypted in such a way that
 it can only be decrypted by the client.
 
-4. **Master Key** (encrypted with **KEK**) -- This is used to decrypt
-   individual **note keys**. The decrypted **master key** is only kept in
-   client memory, never written to `localStorage` or `indexDB` or similar.
-5. **Salt & KEK and Authkey parameters** -- These are used (together with the
-   user's password) to generate the **KEK** and **Authkey.** These are fetched
-   from server in pre-login call. (These are non-sensitive and are not
+4. **Master key** (encrypted with **key-encryption key**) -- This is used to
+   decrypt individual **note keys**. The decrypted **master key** is only kept
+   in client memory, never written to `localStorage` or `indexDB` or similar.
+5. **Prelogin parameters** -- These are used (together with the user's
+   password) to generate the **key-encryption key** and **auth key.** These are
+   fetched from server in pre-login call. (These are non-sensitive and are not
    encrypted.)
 6. **Note key** (encrypted with **master key**) -- This is a data encryption
    key used to decrypt an individual note. Each note has its own **note key**.
-7. **Note** (encrypted with Note Key) -- This is the actual note data (and
+7. **Note** (encrypted with **note key**) -- This is the actual note data (and
    metadata).
 
 
@@ -94,6 +116,39 @@ note (lessening latency/bandwidth problems for large notes).
 # Dataflows
 
 
+## User Login
+
+To log in, the client needs to:
+
++ Ask user for **username** and **password** (and normalize these).
++ Fetch **pre-login parameters** (from `/prelogin`, using **username**).\
+  (Skip this step if they are already cached).
++ Generate **root key** (from **password** & **pre-login parameters**).
++ Generate **key-encryption key** & **auth key** (from **root key**).
++ Fetch encrypted **master key**, **session token**, **public key** and
+  **private key**. (from `/login`, using **username** and **auth key**).
++ Decrypt **master key** (using **key-encryption key**).
++ Discard **password**, **root key**, **auth key**, and **key-encryption key**
+  (keeping the **pre-login parameters** cached for the next login).
++ Cache (the encrypted) **master key** and **private key**, and (unencrypted)
+  **public key**, **session token** and **pre-login parameters** values.
++ Keep the decrypted **master key** only in memory.
+
+The **pre-login parameters** are non-sensitive. They consists of a salt and
+other parameters for the key derivation function. No password in needed to
+obtain these, but in order not to make the `/prelogin` API a vector for
+outsiders to find out which users exist on the system, it should return
+plausible (and deterministic) values also for non-existing users.
+
+**Session token** is used in communicating with the server. **Master key** is
+used to decode stuff. The **private key** (encrypted with the **master key**)
+and the **public keys** (unencrypted) are not used in this iteration, but will
+be needed if note sharing is ever implemented.
+
+I thought to hard about this, and wrote these functions:
+[`login.js`](login.js).
+
+
 ## Server Authentication
 
 When a client authenticates with the API, it sends something like this:
@@ -108,7 +163,7 @@ Content-Type: application/json
 }
 ~~~
 
-The server treats 'authKey' like a password, that is, it is hashed and compared
+The server treats `authKey` like a password, that is, it is hashed and compared
 to the corresponding hashed password in the database. If it matches, it
 responds something like:
 
@@ -123,58 +178,43 @@ After that, the client uses the HTTP header `Authorization: Bearer <token>` to
 send the token to the server with each request.
 
 
-## User Login
-
-+ Client fetches pre-login parameters for the user from server.
-+ Client generates Authkey and KEK.
-
-The pre-login parameters are non-sensitive. It consists of the salt, and KDF
-algorithm and parameters to use. No password in needed to obtain these, but in
-order not to make the pre-login a vector for outsiders to find out which users
-exist on the system, it should return a plausible (and deterministic) also for
-non-existing users.
-
-Authkey and KEK (Key Encryption Key) are created using the pre-login parameters
-and the password. Internally a Root Key is generated using a slow-running Key
-Derivation Function [KDF] (e.g. Argon2id), and then the Authkey and KEK is
-derived from that (using HKDF?), but this Root Key is then discarded.
-
-
 ## Password change
 
 + Get new password.
-+ Client generate new salt & KDF params.
-+ Client generate new Authkey and KEK (using new password, salt and KDF
-  params).
-+ Client re-encrypt Master Key with new KEK.
-+ Client pushes username, salt, Authkey and encrypted Master Key to server.
-+ Server verifies that salt and KDF params are adequate.
-+ Server stores username, salt, KDF params, Authkey hash (throwing away
-  plaintext), and encrypted Master Key.
++ Client generates new **pre-login parameters**.
++ Client generates new **auth key** and **key-encryption key** (using new
+  password, salt and **pre-login parameters**).
++ Client re-encrypt **master key** with new **key-encryption key**.
++ Client pushes **username**, **salt**, **auth key** and encrypted **master
+  key** to server.
++ Server verifies that salt and **pre-login parameters** are adequate.
++ Server stores username, salt, **pre-login parameters**, **auth key** hash
+  (throwing away plaintext), and encrypted **master key**.
 
 
 ## Create Account
 
 + Get password & username.
 + Get new password.
-+ Client generate new salt & KDF params.
-+ Client generate new Authkey and KEK (using new password, salt and KDF
-  params).
-+ Create new (random) Master Key.
-+ Client encrypt Master Key with KEK.
-+ Client pushes username, salt, Authkey and (encrypted) Master Key to server.
-+ Server verifies that salt and KDF params are adequate.
-+ Server stores username, salt, KDF params, Authkey hash (throwing away
-  plaintext), and encrypted Master Key.
++ Client generate new **pre-login parameters**.
++ Client generate new **auth key** and **key-encryption key** (using new
+  **password**, **pre-login parameters**).
++ Create new (random) **master key**.
++ Client encrypt **master key** with **key-encryption key**.
++ Client pushes username, salt, **auth key** and (encrypted) **master key** to
+  server.
++ Server verifies that **pre-login parameters** are adequate.
++ Server stores **username**, **pre-login parameters**, **auth key** hash
+  (throwing away plaintext), and encrypted **master key**.
 
 
 ## Note Key
 
-Each note has a random Note Key (a DEK or data-encryption-key) which is used to
-encrypt/decrypt that note. When fetching a note, Note Key (encrypted with the
-Master Key) is also returned. Using a separate Note Key to encrypt the note
-(rather than just using the Master Key directly) means that the Note Key may be
-shared without having to share a key for All The Notes.
+Each note has a random **note key** (data-encryption key) which is used to
+encrypt/decrypt that note. When fetching a note, **note key** (encrypted with
+the **master key**) is also returned. Using a separate **note key** to encrypt
+the note (rather than just using the **master key** directly) means that the
+**note key** may be shared without having to share a key *for all the notes.*
 
 The response, with encryption, might look something like this.
 
@@ -215,13 +255,13 @@ blank line is the body of the note.
 Some common abbreviations (I detest unnecessary abbreviations, so I don't use
 them here, but you might see them elsewhere).
 
-+ **DEK** -- Data Encryption Key (a key for encrypting data).
-+ **HKDF** -- HMAC-based Key Derivation Function. (RFC 5869) A function for
-  turning one strong secret into any number of independent keys.
-+ **KDF** -- Key Derivation Function. Turns an input secret into one or more
-  cryptographic keys (HKDF is a KDF).
-+ **KEK** -- Key Encryption Key (a key for encrypting other keys).
-+ **MK** -- Master Key.
++ **DEK** (**Data-Encryption Key**) -- A key used for encrypting data.
++ **HKDF** (**HMAC-based Key Derivation Function**) -- (RFC 5869) A function
+  for turning one strong secret into any number of independent keys.
++ **KDF** (**Key Derivation Function**) -- Turns an input secret into one or
+  more cryptographic keys (HKDF is a KDF).
++ **KEK** (**Key-Encryption Key**) -- A key used for encrypting other keys.
++ **MK** (**Master Key**).
 
 -------------------------------------------------------------------------------
 

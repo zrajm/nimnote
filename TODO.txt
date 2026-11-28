@@ -127,13 +127,21 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    Deleted notes should not show up in the user interface.
 ** DONE Implement `since` for `list_notes()`
    CLOSED: [2026-11-05 Thu 09:19]
+** DONE Concept doc: Encryption (when added)
+   CLOSED: [2026-11-28 Sat 01:15]
+   (See [[./concepts/encryption.md]].)
+** DONE Concept doc: Locking
+   CLOSED: [2026-11-28 Sat 13:05]
+   (See [[./concepts/locks.md]].)
 * TODO Simple, complete sync
 * TODO Progressive syncing
   Progressing/incremental/partial sync.
+** TODO Concept doc: Syncing
+   (See [[./concepts/sync.md]].) Gather all previous notes in one place.
 ** TODO Garbage collection of tombstones
    Past some certain timeout (a couple of weeks?) a full re-sync should be
    required. (So that the server can get rid of old tombstones.)
-** TODO Change file schema
+** TODO Change file layout
    The following schema allows storage of note history, separate directories
    'current' and 'deleted' notes (list with `since` parameter requires scanning
    of both deleted and current, while list without the `since` parameter does
@@ -146,27 +154,33 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
      history/<id>/<synced>.json                                (immutable)
      locks/<id>.lock                                           (flock target)
    ----------------------------------------
-** TODO File locking
-   + Locking should have a timeout (after which an error is returned).
-   + Write operations should only lock the note being modified.
-   + Read operations should never lock each other (but should lock writes).
-   + Listing should lock all notes from writing for the duration (so that the
-     returned timestamp of the last modified note cannot be clobbered).
-** TODO API docs: Chapters on design choices
-   Describe deliberate design choices in separate chapters. For example:
-   + Conflict resolution (client have to solve everything)
-   + Idempotency
-   + File schema
-   + Note history
-   + Locking
-   + Encryption (when added)
-** TODO Add 'Quick Start Guide' to beginning of API README
-** TODO Use blob-friendlier file storage format
-   (See [[./concepts/blbo.md]].)
-** TODO Encryption
-   (See [[./concepts/encryption.md]].)
-** TODO Chunked encryption
-   (See [[./concepts/encryption.md::Chunked Encryption]].)
+** TODO Implement file locking
+   (See [[./concepts/locks.md]].)
+** TODO Sync SKETCHES
+  > Tombstones in separate dir (so delete/create/update_note can easily see if
+    note is deleted)
+  > Tombstone garbage collect -- purge old tombstones certain time, keep last
+    purge time as timestamp, and if client has not synced in too long, they:
+    + Either notes?since=TOOOLDTIMESTAMP gives a complete listing
+    + Or returns a failure message requiring client to redo sync with complete list
+
+  > Locking during directory read
+
+
+  API:
+    - if no arg: list notes should return current time
+
+  JS sync:
+  ----------------------------------------
+  get last sync time
+  fetch list of notes since that time (or all notes)
+
+  SYYYYNC
+
+
+
+    - save last sync time
+    - fetch note list
 ** TODO Use id + timestamps to write to file
    Every file should be stored as:
    ----------------------------------------
@@ -300,6 +314,17 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    Same goes for `update_note()`, if the note value is the same is the same as
    the currently store note, just return the currently stored object.
 ** TODO Delete notes on server that were deleted locally
+* TODO Concept doc: Conflict resolution (client have to solve everything)
+* TODO Concept doc: Idempotency
+* TODO Concept doc: File layout
+* TODO Concept doc: Note history
+* TODO Add 'Quick Start Guide' to beginning of API README
+* TODO Use blob-friendlier file storage format
+  (See [[./concepts/blob.md]].)
+* TODO Encryption
+  (See [[./concepts/encryption.md]].)
+* TODO Chunked encryption
+  (See [[./concepts/encryption.md::Chunked Encryption]].)
 * [0/20] Frontend
 ** TODO Which note to load initially is broken
    Currently the first loaded note will be shown (unless its a deleted note, in
