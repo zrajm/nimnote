@@ -1,6 +1,6 @@
 <!--
 Author: Zrajm
-Favicon: ../www/baremark.svg
+Favicon: ../www/nimnote.svg
 License: <a href="https://gnu.org/licenses/gpl-2.0.html">GNU General Public License, version 2</a>.
 Created: 2026-10-15 01:09:58+02:00
 Updated: 2026-11-06 05:06:19+01:00
