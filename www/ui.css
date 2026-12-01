@@ -5,9 +5,9 @@
 
 html {
   color-scheme: light dark;
-  --accent: #6750a4;
-  --accent-hover: #7a64b8;
-  --on-accent: #ffffff;
+  --accent: #47e;
+  --accent-hover: #58f;
+  --on-accent: #000;
 }
 body {
   background: #fff; color: #111;
