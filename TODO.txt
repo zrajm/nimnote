@@ -133,6 +133,8 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 ** DONE Concept doc: Locking
    CLOSED: [2026-11-28 Sat 13:05]
    (See [[./concepts/locks.md]].)
+** DONE Hide note menu in GUI (completely)
+   CLOSED: [2026-12-01 Tue 05:07]
 * TODO Simple, complete sync
 * TODO Progressive syncing
   Progressing/incremental/partial sync.
@@ -325,7 +327,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   (See [[./concepts/encryption.md]].)
 * TODO Chunked encryption
   (See [[./concepts/encryption.md::Chunked Encryption]].)
-* [0/20] Frontend
+* [1/19] Frontend
 ** TODO Which note to load initially is broken
    Currently the first loaded note will be shown (unless its a deleted note, in
    which case no note is show). Should instead use `?id={ID}` to determine
@@ -355,7 +357,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 ** TODO '#' at top of note should render correctly
    It actually does if one double clicks on the view a couple of times, it just
    doesn't show up the first time. :(
-** TODO Hide note menu (completely)
 ** TODO Improve switch from Markdown to HTML
    Currently a '\b' (backspace character) is inserted where the cursor is
    before running it through Markdown. Then, after Markdown processing, that is
