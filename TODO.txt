@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [37/37] DONE
+* [40/58] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -135,9 +135,10 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    (See [[./concepts/locks.md]].)
 ** DONE Hide note menu in GUI (completely)
    CLOSED: [2026-12-01 Tue 05:07]
+* TODO Separate client syncing from GUI load
 * TODO Simple, complete sync
-* TODO Progressive syncing
-  Progressing/incremental/partial sync.
+** TODO Progressive syncing
+   Progressing/incremental/partial sync.
 ** TODO Concept doc: Syncing
    (See [[./concepts/sync.md]].) Gather all previous notes in one place.
 ** TODO Garbage collection of tombstones
@@ -327,7 +328,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   (See [[./concepts/encryption.md]].)
 * TODO Chunked encryption
   (See [[./concepts/encryption.md::Chunked Encryption]].)
-* [1/19] Frontend
+* [0/17] Frontend
 ** TODO Which note to load initially is broken
    Currently the first loaded note will be shown (unless its a deleted note, in
    which case no note is show). Should instead use `?id={ID}` to determine
@@ -388,22 +389,91 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    User should be able to drop in their own Markdown parsing code, and their
    own CSS for rendered notes.
 ** TODO The note-selection menu should fade out foreground color
-   A scroll shadow. See chat.deepseek.com for an example.
-** TODO Multiple edit views
-   For making the most of a large screen, allow editing of multiple notes at
-   the same time. Dragging a note onto one of the borders of the edit view
-   should open up a new edit view there.
-** TODO Add note creation time to interface?
-   Reverse chronological sort by last update time
-   ----------------------------------------
-   git log --format='@@@%ct' --name-only --no-renames -- ??????????? | awk '
-       /^@@@/ { ts=substr($0,4); next }
-       NF {
-           if (!($0 in seen)) { seen[$0]=1; order[++n]=$0; updated[$0]=ts }
-           created[$0]=ts
-       }
-   END { for (i=1; i<=n; i++) { f=order[i]; printf '%s %s %s\n', updated[f], created[f], f } }'
-   ----------------------------------------
+   Text color fading into the background to indicate that content
+   continues/overflows its container in that direction.
+
+   Should be used horizontally to indicate that menu item is to narrow to show
+   full text, and vertically to indicate that the menu can be scrolled down (or
+   up). The Deepseek chat GUI (chat.deepseek.com) does this vertically in its
+   sidebar menu, while Claude (claude.ai) does it horizontally in their
+   sidebar.
+** TODO Panes / dockable panels (edit multiple notes & dragging)
+   To make better use of a large screens, the window can be split into panes. A
+   pane displays one note (multiple pane can display same note). Possibly the
+   note menu is a pane too.
+
+   *Use term 'pane':*
+
+   I like the word 'pane'. It's unambiguous (referring to subsection of a glass
+   window) and ties very neatly into the desktop window metaphor. This is also
+   what Tmux calls them. (Browser calls these 'frames'. Emacs confusingly calls
+   them 'windows', while GNU Screen under-specifies and calls them 'regions'.
+   Other software sometimes call them 'dockable panels' or 'dockable
+   palettes'---though these can also often float above is their own separate
+   windows, which panes cannot do in Nimnote.)
+
+   *Behavior:*
+
+   + Tab & shift-tab focuses next/previous pane. (If pressed with any
+     additional qualifier, enter literal tab into note. On my machine,
+     Ctrl+Alt+Tab is one of few combos not bound to anything.)
+   + Current pane is highlighted, discreetly but distinctly. (Using a thin
+     white outline, maybe? --- Using the accent color is probably too
+     attention-grabby?)
+   + Click note (in note menu): Load note into the current pane.
+   + Drag note (from note menu, without shift): Place new pane, and load note
+     into it. (Same note may be open in multiple views at the same time, note
+     item should not be removed from menu).
+   + Drag pane border (of a pane, without shift): Move border (resizing
+     adjacent panes).
+   + Hovering over pane border: Highlight pane border (indicating that it can
+     be moved/dragged, just like the border of note menu).
+
+   *Shift key behavior:*
+
+   + Shift keypress (possibly after short timeout): Show tooltip in corner to
+     indicate to user panes can be shift-dragged to move them. (Using only
+     explanatory graphic?)
+   + Shift-drag pane: Highlight all possible drop zones, with extra highlight
+     for where the pane will land when button is released. (Note menu should
+     also be considered a pane? -- How does it work when collapsed on small
+     screens?)
+
+   (This video demonstrates something similar with desktop windows:
+   https://youtu.be./Kd9AbKawwhg.)
+
+   *How close panes?*
+
+   + Shift-drag: Drag outside window, onto browser address bar or tab row, or
+     onto note menu to close.
+   + Show 'x' close icon (at bottom of screen) while dragging, and close any
+     pane dragged there. (Revanced Youtube player does this while using
+     picture-in-picture viewing on Android.)---This is probably good on mobile
+     but tedious with a mouse.
+   + Show 'x' close button, in corner of each pane while shift is pressed.
+     Click a close button to close that pane.
+
+   NOTE: AVOID using trashcan icon (for closing pane): It looks too much like
+   'delete note'. Instead use 'x'-like icon for 'close pane'.
+
+   *Questions*
+
+   + How should browser back/forward work here? Should they navigate the just
+     the current pane? (Going back/forward between loaded notes?) Or the entire
+     window? (Switching between different pane layouts?) Or a combination of
+     those? (That sounds confusing.)
+
+   + Nimnote URL? Using https://SERVER/nimnote/?id=NOTE is convenient for a
+     single note. But how about when there are multiple panes? Should pane
+     layout info be stored in the URL?
+
+   POSSIBLE SOLUTION: Think of panes as something temporary. Browser address
+   bar reflects the current pane (loading new note or changing pane updates
+   it).---If this is true, what happens if user presses enter in the address
+   bar? Does that wipe all frames, loading only that note? (BAD: Since browser
+   back button will undo this.) Or does it load the specified note into the
+   current frame? (Better, user can still start from just one pane by loading a
+   note address in a new browser tab.)
 ** TODO Incrementally save edits to server                          :DISTANT:
 ** TODO Highlight found words in menu
 * [0/6] General (or spanning both back- and frontend)
