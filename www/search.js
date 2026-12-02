@@ -14,7 +14,7 @@ $nav.prepend($form)
 $form.addEventListener('submit', e => {
   e.preventDefault();
   const regex = RegExp($form.elements.q.value.trim(), 'i')
-  localNotes.search(regex).then(foundIds => {
+  localNotes.list(regex).then(foundIds => {
     for (const $a of $nav.children) {
       const menuItemId = $a.dataset.id
       $a.hidden = menuItemId && !foundIds.has(menuItemId)

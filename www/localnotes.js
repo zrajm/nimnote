@@ -68,7 +68,10 @@ export default class localNotes {
   }
 
   // Resolves to set of matching note id:s.
-  static search(regex) {
+  static list(regex) {
+    if (regex != null) {                       // strip /y or /g flags
+      regex = RegExp(regex, regex.flags.replace(/[gy]/g, ''))
+    }
     return localNotes.#db().then(db => new Promise((resolve, reject) => {
       const ids = new Set()
       const tx  = db.transaction(STORE, 'readonly')
@@ -76,8 +79,9 @@ export default class localNotes {
       req.onsuccess = () => {
         const cursor = req.result
         if (!cursor) { return }
-        regex.lastIndex = 0 // guard against g/y flag statefulness
-        if (regex.test(cursor.value.text ?? '')) { ids.add(cursor.key) }
+        if (regex == null || regex.test(cursor.value.text ?? '')) {
+          ids.add(cursor.key)
+        }
         cursor.continue()
       }
       tx.oncomplete = () => resolve(ids)
