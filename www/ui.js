@@ -69,22 +69,23 @@ function getNoteHeading(noteText = '') {
 }
 
 function insertSorted($parent, $elem) {
-  const updated  = Number($elem.dataset.updated)
+  const sortby   = Number($elem.dataset.sortby)
   const id       = $elem.dataset.id
   const children = $parent.children
   let lo = 0
   let hi = children.length
   while (lo < hi) {
     const mid = (lo + hi) >> 1
-    const $child       = children[mid]
-    const childUpdated = Number($child.dataset.updated)
-    const childId      = $child.dataset.id
-    if (updated > childUpdated || (updated === childUpdated && id < childId)) {
+    const $child      = children[mid]
+    const childSortby = Number($child.dataset.sortby)
+    const childId     = $child.dataset.id
+    if (sortby > childSortby || (sortby === childSortby && id < childId)) {
       hi = mid
     } else {
       lo = mid + 1
     }
   }
+  // Insert (or move) element into place.
   $parent.insertBefore($elem, children[lo] ?? null)
 }
 
@@ -107,17 +108,30 @@ function syncNote(remoteNoteInfo, func) {
   })
 }
 
+function titleStr(note) {
+  return [
+    `Note ID:\t${note.id ?? 'N/A'}`,
+    `Updated:\t${dateStr(note.updated) ?? 'N/A'}`,
+    `Created:\t${dateStr(note.created) ?? 'N/A'}`,
+    `Synced:\t${dateStr(note.synced) ?? 'N/A'}`,
+  ].join('\n')
+}
+
+// Add an individual menu item (inserting it in the correct place).
 function updateMenuItem(note, func) {
-  if (note.deleted) { return }                 // skip deleted notes
-  insertSorted($nav, ...html(
-    `<a data-id="${note.id}" data-updated="${note.updated}" title="` +
-      `Note ID:\t${note.id ?? 'N/A'}\n` +
-      `Created:\t${dateStr(note.created) ?? 'N/A'}\n` +
-      `Updated:\t${dateStr(note.updated) ?? 'N/A'}\n` +
-      `Synced:\t${dateStr(note.synced) ?? 'N/A'}">` +
-      getNoteHeading(note.text) +
-      '</a>')
-  )
+  const $menuItem = $nav.querySelector(`[data-id="${note.id}"]`)
+  if (note.deleted) {                          // note tombstone
+    $menuItem?.remove()                        //   remove from menu (if there)
+    return
+  }
+  // Create (or update) menu item data.
+  const $item = $menuItem ?? html(`<a data-id="${note.id}">`)[0]
+  $item.dataset.sortby = note.updated          // sort-by = updated time
+  $item.title = titleStr(note)                 // mouseover text
+  $item.innerHTML = getNoteHeading(note.text)  // menu item text
+  insertSorted($nav, $item)                    // insert (or move) in menu
+
+  // Invoke callback (updates note edit view, if visible).
   if (func) { func(note) }
 }
 
