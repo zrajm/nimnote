@@ -1,7 +1,7 @@
 // -*- mode: js; js-indent-level: 2; -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 
-import { $view } from './shared.js'
+import { $doc, $view } from './shared.js'
 import htmlifyMarkdown from './htmlify-markdown.js'
 import localNotes from './localnotes.js'
 
@@ -15,7 +15,7 @@ export function updateView(note) {
 }
 
 function showSource(text) {
-  const $textarea = document.createElement('textarea')
+  const $textarea = $doc.createElement('textarea')
   $textarea.value = text
   $view.replaceChildren($textarea)
 }

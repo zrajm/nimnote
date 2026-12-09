@@ -1,7 +1,7 @@
 // -*- mode: js; js-indent-level: 2; -*-
 // Make <aside> element horizontally resizable.
 
-import { $aside } from './shared.js'
+import { $aside, $body, $doc } from './shared.js'
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
 const inDragZone = e => e.clientX >= $aside.getBoundingClientRect().right - 8
@@ -18,7 +18,7 @@ $aside.addEventListener('pointerleave', () => {
 $aside.addEventListener('pointerdown', e => {
   if (!inDragZone(e)) { return }
   e.preventDefault()
-  document.body.style.userSelect = 'none'
+  $body.style.userSelect = 'none'
   const startX = e.clientX
   const startW = $aside.offsetWidth
   const move = ev => {
@@ -27,12 +27,12 @@ $aside.addEventListener('pointerdown', e => {
     ) + 'px'
   }
   const up = () => {
-    document.removeEventListener('pointermove', move)
-    document.removeEventListener('pointerup', up)
-    document.body.style.userSelect = ''
+    $doc.removeEventListener('pointermove', move)
+    $doc.removeEventListener('pointerup', up)
+    $body.style.userSelect = ''
   }
-  document.addEventListener('pointermove', move)
-  document.addEventListener('pointerup', up)
+  $doc.addEventListener('pointermove', move)
+  $doc.addEventListener('pointerup', up)
 })
 
 //EOF

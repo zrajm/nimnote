@@ -1,7 +1,9 @@
 // -*- mode: js; js-indent-level: 2; -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 
+export const $doc = document
 export const $nav = document.querySelector('nav')
+export const $body = document.body
 export const $view = document.querySelector('#view')
 export const $aside = document.querySelector('aside')
 
@@ -12,12 +14,12 @@ export function css(css) {
 }
 
 export function html(x) {
-  const t = document.createElement('template')
+  const t = $doc.createElement('template')
   t.innerHTML = x.trim()
   return t.content.children
 }
 
-const $dialog = document.querySelector('dialog')
+const $dialog = $doc.querySelector('dialog')
 const $msg    = $dialog.querySelector('#msg')
 export function showError(errMsg) {
   $msg.textContent = errMsg

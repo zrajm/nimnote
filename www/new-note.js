@@ -1,10 +1,9 @@
 // -*- mode: js; js-indent-level: 2; -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 //
-// Insert search form into <nav>. On search, hide non-matching menu items by
-// adding the 'hidden' attribute.
+// Add plus button in bottom right corner for creating a note.
 
-import { css, html } from './shared.js'
+import { $body, css, html } from './shared.js'
 
 /* Floating Action Button */
 const [$button] = html(
@@ -28,7 +27,7 @@ css(`
   &:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
 }`)
 
-document.body.append($button)
+$body.append($button)
 
 $button.addEventListener('click', e => {
   console.log('Will create new note')
