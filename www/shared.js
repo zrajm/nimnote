@@ -5,6 +5,12 @@ export const $nav = document.querySelector('nav')
 export const $view = document.querySelector('#view')
 export const $aside = document.querySelector('aside')
 
+export function css(css) {
+  document.head.insertAdjacentHTML(
+    'beforeend',
+    `<style>${css.replace(/<\/style/gi, '<\\/style')}</style>`)
+}
+
 export function html(x) {
   const t = document.createElement('template')
   t.innerHTML = x.trim()

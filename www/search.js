@@ -4,7 +4,7 @@
 // Insert search form into <nav>. On search, hide non-matching menu items by
 // adding the 'hidden' attribute.
 
-import { $nav, html } from './shared.js'
+import { $nav, css, html } from './shared.js'
 import localNotes from './localnotes.js'
 
 const [$form] = html(`<form><input type=search name=q autocomplete=off placeholder=" ">`)
@@ -23,16 +23,14 @@ $form.addEventListener('submit', e => {
 })
 
 const searchIcon = new URL('search.svg', import.meta.url).href
-document.body.append(...html(
-`<style>
-  nav > form { padding: 0; display: flex }
-  input {
-    flex: 1; border: 0;
-    padding-left: calc(24px + 1rem); width: 100%;
-    background: url('${searchIcon}') no-repeat .5rem center / 24px 24px;
-    font: inherit;
-    &:not(:placeholder-shown) { background-color: #8883 }
-  }
-</style>`))
+css(`
+nav > form { padding: 0; display: flex }
+input {
+  flex: 1; border: 0;
+  padding-left: calc(24px + 1rem); width: 100%;
+  background: url('${searchIcon}') no-repeat .5rem center / 24px 24px;
+  font: inherit;
+  &:not(:placeholder-shown) { background-color: #8883 }
+}`)
 
 //EOF
