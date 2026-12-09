@@ -137,14 +137,14 @@ sub verify_note {
         text    => \&verify_text,
     );
     delete $verify_property_value{$_} for @unused;
-    for my $prop (keys %verify_property_value) {
+    for my $prop (sort keys %verify_property_value) {
         eval {
             die "is missing\n" unless defined $note->{$prop};
             $verify_property_value{$prop}($note->{$prop});
             1;
         } or fail(400, 'bad_request', "Property '$prop' $@");
     }
-    for my $prop (keys %$note) {
+    for my $prop (sort keys %$note) {
         exists $verify_property_value{$prop}
             or fail(400, 'bad_request', "Property '$prop' is invalid")
     }
@@ -335,7 +335,7 @@ sub fail {
 sub reply {
     my ($status, $body, $header) = @_;
     print "Status: $status $STATUS_TEXT{$status}\r\n";
-    print "$_: $header->{$_}\r\n" for keys %$header;
+    print "$_: $header->{$_}\r\n" for sort keys %$header;
     print "Content-Type: application/json\r\n" if defined $body;
     print "Date: @{[ milliheader($body->{synced}) ]}\r\n"
         if exists $body->{synced};
