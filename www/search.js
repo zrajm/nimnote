@@ -12,12 +12,12 @@ const [$form] = html(`<form><input type=search name=q autocomplete=off placehold
 $nav.prepend($form)
 
 $form.addEventListener('submit', e => {
-  e.preventDefault();
+  e.preventDefault()
   const regex = RegExp($form.elements.q.value.trim(), 'i')
-  localNotes.list(regex).then(foundIds => {
+  localNotes.list(regex).then(noteIdSet => {
     for (const $a of $nav.children) {
       const menuItemId = $a.dataset.id
-      $a.hidden = menuItemId && !foundIds.has(menuItemId)
+      $a.hidden = menuItemId && !noteIdSet.has(menuItemId)
     }
   })
 })
