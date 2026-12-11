@@ -5,7 +5,7 @@ import { html, showError, $nav, $view } from './shared.js'
 import './resize-menu.js'
 import './search.js'
 import './new-note.js'
-import { updateView } from './view-switcher.js'
+import { updateNotePane } from './note-pane.js'
 import localNotes from './localnotes.js'
 
 // Returns 12 char (URL-safe, unpadded) base64 string (with 72 bit randomness).
@@ -97,12 +97,12 @@ function syncNote(remoteNoteInfo, func) {
   localNotes.get(remoteNoteInfo.id).then(localNote => {
     // Get note from cache (if exists and is newer or same as note on server).
     if (localNote && localNote.updated >= remoteNoteInfo.updated) {
-      updateMenuItem(localNote, func)
+      updateNoteMenuItem(localNote, func)
       return
     }
     // Get note info from server.
     fetchJSON(`./api/notes?id=${remoteNoteInfo.id}`).then(remoteNote => {
-      updateMenuItem(remoteNote, func)
+      updateNoteMenuItem(remoteNote, func)
       localNotes.set(remoteNote) // FIXME: Handle failure to write note
     })
   })
@@ -118,14 +118,14 @@ function titleStr(note) {
 }
 
 // Add an individual menu item (inserting it in the correct place).
-function updateMenuItem(note, func) {
-  const $menuItem = $nav.querySelector(`[data-id="${note.id}"]`)
+function updateNoteMenuItem(note, func) {
+  let $item = $nav.querySelector(`[data-id="${note.id}"]`)
   if (note.deleted) {                          // note tombstone
-    $menuItem?.remove()                        //   remove from menu (if there)
+    $item?.remove()                            //   remove from menu (if there)
     return
   }
   // Create (or update) menu item data.
-  const $item = $menuItem ?? html(`<a data-id="${note.id}">`)[0]
+  $item ??= html(`<a data-id="${note.id}">`)[0]
   $item.dataset.sortby = note.updated          // sort-by = updated time
   $item.title = titleStr(note)                 // mouseover text
   $item.innerHTML = getNoteHeading(note.text)  // menu item text
@@ -135,20 +135,13 @@ function updateMenuItem(note, func) {
   if (func) { func(note) }
 }
 
-// On load, sync notes with server.
-fetchJSON('./api/notes').then(noteList => {
-  noteList.list.forEach((noteInfo, i) => {
-    syncNote(noteInfo, i === 0 ? updateView : null)
-  })
-  // FIXME: Push notes that only exist locally to server
-}).catch(handleErrors)
+function handleNoteMenuClick(event) {
+  const $a = event.target.closest('a[data-id]')
+  const { button: nonLeft, metaKey, ctrlKey, shiftKey, altKey } = event
+  if (!$a || nonLeft || metaKey || ctrlKey || shiftKey || altKey) { return }
+  event.preventDefault()
 
-// When user clicks left-hand index menu.
-$nav.addEventListener('click', e => {
-  const $a = e.target.closest('a[data-id]')
-  if (!$a) { return }
-
-  // If in edit mode, save current note text to cache.
+  // In edit mode, save current note locally.
   const $textarea = $view.querySelector('textarea')
   if ($textarea) {
     localNotes.set({
@@ -157,15 +150,23 @@ $nav.addEventListener('click', e => {
       updated: Date.now(),
     }) // FIXME: Handle failure to write note
   }
-
-  // let modified / middle clicks behave normally
-  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) { return }
-  e.preventDefault()
-
+  // Load selected note into editing pane.
   const noteId = $a.dataset.id
-  localNotes.get(noteId).then(localNote => {
-    updateView(localNote)
+  localNotes.get(noteId).then(note => {
+    updateNotePane(note)
   })
-})
+}
+
+/** Main *********************************************************************/
+
+// On load, sync notes with server.
+fetchJSON('./api/notes').then(noteList => {
+  noteList.list.forEach((noteInfo, i) => {
+    syncNote(noteInfo, i === 0 ? updateNotePane : null)
+  })
+  // FIXME: Push notes that only exist locally to server
+}).catch(handleErrors)
+
+$nav.addEventListener('click', handleNoteMenuClick)
 
 //EOF

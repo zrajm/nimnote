@@ -5,7 +5,7 @@ import { $doc, $view } from './shared.js'
 import htmlifyMarkdown from './htmlify-markdown.js'
 import localNotes from './localnotes.js'
 
-export function updateView(note) {
+export function updateNotePane(note) {
   if ($view.classList.contains('fancy')) {
     htmlifyMarkdown($view, note.text)
   } else {
