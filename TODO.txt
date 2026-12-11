@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [40/58] DONE
+* [40/40] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -135,7 +135,30 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    (See [[./concepts/locks.md]].)
 ** DONE Hide note menu in GUI (completely)
    CLOSED: [2026-12-01 Tue 05:07]
-* TODO Separate client syncing from GUI load
+* TODO localNotes.set() should auto-update GUI
+  localNotes.onChange(func) registers a callback function, invoked whenever a
+  note is modified in any way.
+* TODO Separate client syncing from GUI loading
+  Don't just sync when GUI loads. Move sync to its own function, which can be
+  invoked at any point.
+* TODO Create `remotenotes.js` for handling server stuff
+  Should mirror `localnotes.js` in design, but collect all server communication
+  stuff in one place.
+* TODO Spinner indicating note fetching
+  In top right corner?
+* TODO Create button
+* TODO Improve note delete on server
+  Currently the delete will delete any note, without verifying it's 'synced'
+  version is the same as the client's. This is bad, since it means that that it
+  could delete a note that has since been updated by another client (possibly
+  destroying work done by user on that other client).
+
+  Deleting should push a tombstone instead (and server should verify the
+  `synced` property, just like for updates).
+* TODO Global error handling
+  Main function should be wrapped in `try … catch` that displays dialog on
+  all errors.
+* TODO Continuous sync (while online)
 * TODO Simple, complete sync
 ** TODO Progressive syncing
    Progressing/incremental/partial sync.
@@ -476,7 +499,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    note address in a new browser tab.)
 ** TODO Incrementally save edits to server                          :DISTANT:
 ** TODO Highlight found words in menu
-* [0/6] General (or spanning both back- and frontend)
+* [0/5] General (or spanning both back- and frontend)
 ** TODO Include a `data/test` directory in the repo
    This should contain the test notes, and a script for updating the stat.
 ** TODO Generate Open API spec

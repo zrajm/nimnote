@@ -144,11 +144,10 @@ function handleNoteMenuClick(event) {
   // In edit mode, save current note locally.
   const $textarea = $view.querySelector('textarea')
   if ($textarea) {
-    localNotes.set({
-      id     : $view.dataset.id,
-      text   : $textarea.value,
-      updated: Date.now(),
-    }) // FIXME: Handle failure to write note
+    localNotes.update({
+      id  : $view.dataset.id,
+      text: $textarea.value,
+    })
   }
   // Load selected note into editing pane.
   const noteId = $a.dataset.id

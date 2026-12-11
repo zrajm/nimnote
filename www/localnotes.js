@@ -10,7 +10,7 @@
 //   updated: ...,       // last updated, milliseconds since epoch
 // }
 //
-// When using set(), the 'id' must be set.
+// For set() and update() the 'id' property must be set.
 
 const DB_NAME = 'nimnote'
 const STORE   = 'notes'
@@ -46,11 +46,16 @@ export default class localNotes {
   }
 
   // Run a request against the object store, resolve with its result.
+  //
+  // To do several requests in one transaction, make the later ones from
+  // callbacks of earlier ones and pass the result to setResult(); fn(store,
+  // setResult).
   static #request(mode, fn) {
     return localNotes.#db().then(db => new Promise((resolve, reject) => {
+      let result
       const tx  = db.transaction(STORE, mode)
-      const req = fn(tx.objectStore(STORE))
-      tx.oncomplete = () => resolve(req.result)
+      const req = fn(tx.objectStore(STORE), value => { result = value })
+      tx.oncomplete = () => resolve(result ?? req?.result)
       tx.onabort    = () => reject(tx.error)
     }))
   }
@@ -65,6 +70,49 @@ export default class localNotes {
   static set(note) {
     return localNotes.#request('readwrite', s => s.put(note))
       .then(() => note)
+  }
+
+  // Resolves to the resulting note. Rejects on failure. Autoupdates 'created',
+  // 'updated' and 'dirty' properties.
+  //
+  // Update or create note. Unspecified properties retain any previous value.
+  // If the given values are identical to previously stored ones, nothing is
+  // written.
+  //
+  // Properties 'created' and 'updated' are set to current time, unless given.
+  // If note is modified, then 'updated', and 'dirty: true' are set, 'created'
+  // is added only if missing. If user specifies either, then that specified
+  // value is used instead.
+  //
+  // Delete a property by giving a nullish property value. (Properties
+  // 'created', 'updated' and 'dirty' cannot be deleted.)
+  static update(note) {
+    return localNotes.#request('readwrite', (store, setResult) => {
+      store.get(note.id).onsuccess = e => {
+        const old = e.target.result
+        if (old && Object.keys(note).every(    // if all values unchanged
+          k => (old[k] ?? null) === (note[k] ?? null)
+            || ((k === 'created' || k === 'updated') && note[k] == null))) {
+          return setResult(old)                //   return old note
+        }
+        const merged = { ...old, ...note }
+        for (const k in merged) {              // delete nullish values
+          if (merged[k] == null) { delete merged[k] }
+        }
+        const now = Date.now()
+        merged.created ??= old?.created ?? now
+        merged.updated   = note.updated ?? now
+        merged.dirty     = true
+        store.put(merged)
+        setResult(merged)
+      }
+    })
+  }
+
+  // Resolves to undefined on success. Rejects on failure. Deleting a note
+  // which does not exist is not an error.
+  static delete(id) {
+    return localNotes.#request('readwrite', s => s.delete(id))
   }
 
   // Resolves to set of matching note id:s.

@@ -35,11 +35,10 @@ $view.addEventListener('dblclick', ({ target, clientX, clientY }) => {
     // Insert backspace character at cursor position. (This survives Markdown
     // conversion, and we late insert an element to scroll to here.)
     const scrollToMouse = caret != null        // non-nullish
-    localNotes.set({
-      id     : noteId,
-      text   : target.value,
-      updated: Math.round(Date.now() / 1000),
-    }) // FIXME: Handle failure to write note
+    localNotes.update({
+      id  : noteId,
+      text: target.value,
+    })
     const noteText = scrollToMouse
       ? (x => x.slice(0, caret) + '\b' + x.slice(caret))(target.value)
       : target.value
