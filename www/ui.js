@@ -8,6 +8,7 @@ import './sync-icon.js'
 import './new-note.js'
 import { updateNotePane } from './note-pane.js'
 import localNotes from './localnotes.js'
+import remoteNotes, { SyncError } from './remotenotes.js'
 
 // Returns 12 char (URL-safe, unpadded) base64 string (with 72 bit randomness).
 // Character set is [a-zA-z0-9_-] (= 6 bits per character).
@@ -33,34 +34,10 @@ function dateStr(epochMs) {
     + x.timeZoneName.replace(/^GMT(.*)$/, (_, x) => x || '+00:00')
 }
 
-class HTTPError extends Error {}
 function handleErrors(e) {
-  if (e instanceof HTTPError) {
-    showError(`Server error: ${e.message}`)
-  } else if (e instanceof SyntaxError) {
-    showError('Server error: Invalid JSON response')
-  } else {
-    showError(`Network error: ${e.message}`)
-  }
-}
-
-// Returns promise, resolving in JSON.
-function fetchJSON(url) {
-  return fetch(url).then(reply => reply.text().then(text => {
-    if (text.startsWith('#!')) {
-      throw new HTTPError('API call returned source code')
-    }
-    const body = JSON.parse(text)              // may throw SyntaxError
-    // Server responded with a (JSON) error message.
-    if (!reply.ok) {
-      const err = new HTTPError(body?.message ?? `HTTP ${reply.status}`)
-      err.status = reply.status
-      err.code = body?.error
-      err.body = body
-      throw err
-    }
-    return body
-  }))
+  showError(e instanceof SyncError && e.noteId
+            ? `${e.message} when syncing note '${e.noteId}'`
+            : e.message)
 }
 
 // Fetch the heading from a Markdown document.
@@ -101,7 +78,7 @@ async function syncNote(remoteNoteInfo) {
   if (localNote && localNote.updated >= remoteNoteInfo.updated) { return }
 
   // Get note info from server.
-  const remoteNote = await fetchJSON(`./api/notes?id=${remoteNoteInfo.id}`)
+  const remoteNote = await remoteNotes.get(remoteNoteInfo.id)
   await localNotes.set(remoteNote) // FIXME: Handle failure to write note
 }
 
@@ -132,7 +109,7 @@ function updateNoteMenuItem(note) {
 // Synchronize all notes with server (in parallel).
 async function syncAllNotes() {
   $doc.dispatchEvent(new Event('sync:start'))
-  await fetchJSON('./api/notes').then(async noteList => {
+  await remoteNotes.list().then(async noteList => {
     await Promise.all(noteList.list.map(syncNote))
     // FIXME: Push notes that only exist locally to server
 
