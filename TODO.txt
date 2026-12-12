@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [40/40] DONE
+* [41/41] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -135,9 +135,10 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    (See [[./concepts/locks.md]].)
 ** DONE Hide note menu in GUI (completely)
    CLOSED: [2026-12-01 Tue 05:07]
-* TODO localNotes.set() should auto-update GUI
-  localNotes.onChange(func) registers a callback function, invoked whenever a
-  note is modified in any way.
+** DONE localNotes.set() should auto-update GUI
+   CLOSED: [2026-12-12 Sat 04:35]
+   localNotes.onChange(func) registers a callback function, invoked whenever a
+   note is modified in any way.
 * TODO Separate client syncing from GUI loading
   Don't just sync when GUI loads. Move sync to its own function, which can be
   invoked at any point.

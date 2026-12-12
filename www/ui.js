@@ -93,19 +93,15 @@ function insertSorted($parent, $elem) {
 // left-hand index menu with note data. FIXME: Sync is simplistic, we only
 // check if server timestamp is the same as local timestamp, and if it isn't
 // local note is overwritten by server note.)
-function syncNote(remoteNoteInfo, func) {
-  localNotes.get(remoteNoteInfo.id).then(localNote => {
-    // Get note from cache (if exists and is newer or same as note on server).
-    if (localNote && localNote.updated >= remoteNoteInfo.updated) {
-      updateNoteMenuItem(localNote, func)
-      return
-    }
-    // Get note info from server.
-    fetchJSON(`./api/notes?id=${remoteNoteInfo.id}`).then(remoteNote => {
-      updateNoteMenuItem(remoteNote, func)
-      localNotes.set(remoteNote) // FIXME: Handle failure to write note
-    })
-  })
+async function syncNote(remoteNoteInfo) {
+  const localNote = await localNotes.get(remoteNoteInfo.id)
+
+  // Get note from cache (if exists and is newer or same as note on server).
+  if (localNote && localNote.updated >= remoteNoteInfo.updated) { return }
+
+  // Get note info from server.
+  const remoteNote = await fetchJSON(`./api/notes?id=${remoteNoteInfo.id}`)
+  await localNotes.set(remoteNote) // FIXME: Handle failure to write note
 }
 
 function titleStr(note) {
@@ -118,7 +114,7 @@ function titleStr(note) {
 }
 
 // Add an individual menu item (inserting it in the correct place).
-function updateNoteMenuItem(note, func) {
+function updateNoteMenuItem(note) {
   let $item = $nav.querySelector(`[data-id="${note.id}"]`)
   if (note.deleted) {                          // note tombstone
     $item?.remove()                            //   remove from menu (if there)
@@ -130,9 +126,6 @@ function updateNoteMenuItem(note, func) {
   $item.title = titleStr(note)                 // mouseover text
   $item.innerHTML = getNoteHeading(note.text)  // menu item text
   insertSorted($nav, $item)                    // insert (or move) in menu
-
-  // Invoke callback (updates note edit view, if visible).
-  if (func) { func(note) }
 }
 
 function handleNoteMenuClick(event) {
@@ -159,13 +152,18 @@ function handleNoteMenuClick(event) {
 /** Main *********************************************************************/
 
 // On load, sync notes with server.
-fetchJSON('./api/notes').then(noteList => {
-  noteList.list.forEach((noteInfo, i) => {
-    syncNote(noteInfo, i === 0 ? updateNotePane : null)
-  })
+fetchJSON('./api/notes').then(async noteList => {
+  await Promise.all(noteList.list.map(syncNote))
   // FIXME: Push notes that only exist locally to server
-}).catch(handleErrors)
+
+  // When notes are loaded, load first item in note menu into note pane.
+  const id = $nav.querySelector('[data-id]')?.dataset.id
+  if (id) {                                    // at least one note in menu
+    updateNotePane(await localNotes.get(id))   //   load into note pane
+  }
+}).catch(handleErrors)  // catches only 1st error, but sync continues
 
 $nav.addEventListener('click', handleNoteMenuClick)
+localNotes.onChange(note => updateNoteMenuItem(note))
 
 //EOF

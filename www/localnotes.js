@@ -17,6 +17,11 @@ const STORE   = 'notes'
 
 export default class localNotes {
   static #dbPromise = null
+  static #listeners = new Set()
+  static #channel   = new BroadcastChannel(DB_NAME)
+  static {                                     // other tabs' changes
+    localNotes.#channel.onmessage = e => localNotes.#call(e.data)
+  }
 
   // Open database (once), and return a promise for the connection.
   static #db() {
@@ -60,6 +65,25 @@ export default class localNotes {
     }))
   }
 
+  // Register callback fn(note) which is invoked whenever a note created /
+  // updated / deleted. On delete, callback is given a note tombstone: { id,
+  // deleted: true }. Returns a function which unregisters the callback.
+  static onChange(fn) {
+    localNotes.#listeners.add(fn)
+    return () => localNotes.#listeners.delete(fn)
+  }
+
+  static #call(note) {
+    for (const fn of localNotes.#listeners) {
+      try { fn(note) } catch (e) { console.error(e) }
+    }
+  }
+
+  static #notify(note) {                       // this tab + all other tabs
+    localNotes.#call(note)
+    localNotes.#channel.postMessage(note)
+  }
+
   // Resolves to note, or null if not found. Rejects on other IndexedDB errors.
   static get(id) {
     return localNotes.#request('readonly', s => s.get(id))
@@ -69,7 +93,7 @@ export default class localNotes {
   // Resolves to note on success. Rejects on failure.
   static set(note) {
     return localNotes.#request('readwrite', s => s.put(note))
-      .then(() => note)
+      .then(() => { localNotes.#notify(note); return note })
   }
 
   // Resolves to the resulting note. Rejects on failure. Autoupdates 'created',
@@ -104,6 +128,8 @@ export default class localNotes {
         merged.updated   = note.updated ?? now
         merged.dirty     = true
         store.put(merged)
+        store.transaction.addEventListener('complete',
+          () => localNotes.#notify(merged))
         setResult(merged)
       }
     })
@@ -113,6 +139,7 @@ export default class localNotes {
   // which does not exist is not an error.
   static delete(id) {
     return localNotes.#request('readwrite', s => s.delete(id))
+      .then(() => { localNotes.#notify({ id, deleted: true }) })
   }
 
   // Resolves to set of matching note id:s.
