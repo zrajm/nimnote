@@ -11,7 +11,7 @@ import localNotes from './localnotes.js'
 import remoteNotes, { SyncError } from './remotenotes.js'
 
 // Returns 12 char (URL-safe, unpadded) base64 string (with 72 bit randomness).
-// Character set is [a-zA-z0-9_-] (= 6 bits per character).
+// Character set is [a-zA-Z0-9_-] (= 6 bits per character).
 function randomNoteId() {
   const b64url = { '+': '-', '/': '_' }
   return btoa(String.fromCharCode(
@@ -42,7 +42,7 @@ function handleErrors(e) {
 
 // Fetch the heading from a Markdown document.
 function getNoteHeading(noteText = '') {
-  const [noteHeading] = (noteText.match(/^\s*(\S.*)/ ?? ['']))
+  const [noteHeading] = noteText.match(/^\s*(\S.*)/) ?? ['']
   return noteHeading.trim().replace(/^#+ */, '')
 }
 
@@ -87,7 +87,7 @@ function titleStr(note) {
     `Note ID:\t${note.id ?? 'N/A'}`,
     `Updated:\t${dateStr(note.updated) ?? 'N/A'}`,
     `Created:\t${dateStr(note.created) ?? 'N/A'}`,
-    `Synced:\t${dateStr(note.synced) ?? 'N/A'}`,
+    `Synced:\t${dateStr(note.synced)   ?? 'N/A'}`,
   ].join('\n')
 }
 
@@ -102,7 +102,7 @@ function updateNoteMenuItem(note) {
   $item ??= html(`<a data-id="${note.id}">`)[0]
   $item.dataset.sortby = note.updated          // sort-by = updated time
   $item.title = titleStr(note)                 // mouseover text
-  $item.innerHTML = getNoteHeading(note.text)  // menu item text
+  $item.textContent = getNoteHeading(note.text)// menu item text
   insertSorted($nav, $item)                    // insert (or move) in menu
 }
 

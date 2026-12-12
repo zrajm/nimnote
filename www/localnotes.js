@@ -4,7 +4,7 @@
 // IndexedDB local cache of notes. A note is an object with the structure:
 //
 // {
-//   id: ...,            // 11 char URL-safe base64 random string
+//   id: ...,            // 12 char URL-safe base64 random string
 //   text: ...,          // note Markdown text
 //   created: ...,       // created time, milliseconds since epoch
 //   updated: ...,       // last updated, milliseconds since epoch
