@@ -1,9 +1,10 @@
 // -*- mode: js; js-indent-level: 2; -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 
-import { html, showError, $nav, $view } from './shared.js'
+import { html, showError, $doc, $nav, $view } from './shared.js'
 import './resize-menu.js'
 import './search.js'
+import './sync-icon.js'
 import './new-note.js'
 import { updateNotePane } from './note-pane.js'
 import localNotes from './localnotes.js'
@@ -128,6 +129,22 @@ function updateNoteMenuItem(note) {
   insertSorted($nav, $item)                    // insert (or move) in menu
 }
 
+// Synchronize all notes with server (in parallel).
+async function syncAllNotes() {
+  $doc.dispatchEvent(new Event('sync:start'))
+  await fetchJSON('./api/notes').then(async noteList => {
+    await Promise.all(noteList.list.map(syncNote))
+    // FIXME: Push notes that only exist locally to server
+
+    // When notes are loaded, load first item in note menu into note pane.
+    const id = $nav.querySelector('[data-id]')?.dataset.id
+    if (id) {                                    // at least one note in menu
+      updateNotePane(await localNotes.get(id))   //   load into note pane
+    }
+  }).catch(handleErrors)  // catches only 1st error, but sync continues
+  $doc.dispatchEvent(new Event('sync:end'))
+}
+
 function handleNoteMenuClick(event) {
   const $a = event.target.closest('a[data-id]')
   const { button: nonLeft, metaKey, ctrlKey, shiftKey, altKey } = event
@@ -151,19 +168,8 @@ function handleNoteMenuClick(event) {
 
 /** Main *********************************************************************/
 
-// On load, sync notes with server.
-fetchJSON('./api/notes').then(async noteList => {
-  await Promise.all(noteList.list.map(syncNote))
-  // FIXME: Push notes that only exist locally to server
-
-  // When notes are loaded, load first item in note menu into note pane.
-  const id = $nav.querySelector('[data-id]')?.dataset.id
-  if (id) {                                    // at least one note in menu
-    updateNotePane(await localNotes.get(id))   //   load into note pane
-  }
-}).catch(handleErrors)  // catches only 1st error, but sync continues
-
 $nav.addEventListener('click', handleNoteMenuClick)
 localNotes.onChange(note => updateNoteMenuItem(note))
+syncAllNotes()
 
 //EOF

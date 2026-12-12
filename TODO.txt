@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [41/41] DONE
+* [42/42] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -139,14 +139,15 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    CLOSED: [2026-12-12 Sat 04:35]
    localNotes.onChange(func) registers a callback function, invoked whenever a
    note is modified in any way.
+** DONE Spinner indicating note fetching
+   CLOSED: [2026-12-12 Sat 04:44]
+   In top right corner?
 * TODO Separate client syncing from GUI loading
   Don't just sync when GUI loads. Move sync to its own function, which can be
   invoked at any point.
 * TODO Create `remotenotes.js` for handling server stuff
   Should mirror `localnotes.js` in design, but collect all server communication
   stuff in one place.
-* TODO Spinner indicating note fetching
-  In top right corner?
 * TODO Create button
 * TODO Improve note delete on server
   Currently the delete will delete any note, without verifying it's 'synced'
