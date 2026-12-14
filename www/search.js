@@ -11,6 +11,20 @@ const [$form] = html(`<form><input type=search name=q autocomplete=off placehold
 
 $nav.prepend($form)
 
+// Hide the search icon when the text gets long enough to run under it.
+const $q = $form.elements.q
+const ctx = document.createElement('canvas').getContext('2d')
+const update = () => {
+  const s = getComputedStyle($q)
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+  ctx.font = s.font
+  const textWidth = ctx.measureText($q.value).width + parseFloat(s.paddingLeft)
+  const iconWidth = 24 + .5 * rem  // icon + right margin
+  $q.classList.toggle('overlap', textWidth > $q.clientWidth - iconWidth)
+}
+$q.addEventListener('input', update)
+new ResizeObserver(update).observe($q)
+
 $form.addEventListener('submit', e => {
   e.preventDefault()
   const regex = RegExp($form.elements.q.value.trim(), 'i')
@@ -27,9 +41,10 @@ css(`
 nav > form { padding: 0; display: flex }
 input {
   flex: 1; border: 0;
-  padding-left: calc(24px + 1rem); width: 100%;
-  background: url('${searchIcon}') no-repeat .5rem center / 24px 24px;
+  padding-left: .5rem; width: 100%;
+  background: url('${searchIcon}') no-repeat right .5rem center / 24px 24px;
   font: inherit;
+  &.overlap { background-image: none }
   &:not(:placeholder-shown) { background-color: #8883 }
 }`)
 

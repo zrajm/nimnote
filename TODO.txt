@@ -168,7 +168,16 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    hilite text double click and drag the cursor during the click.
 ** DONE Make 'create note' button work
    CLOSED: [2026-12-14 Mon 15:21]
+** DONE Search icon should be a placeholder icon
+   CLOSED: [2026-12-14 Mon 21:40]
+* TODO Auto-sync to server
+  See also below..
 * TODO Delete note option
+  Each item in the note sidebar should have a "⋯" button that shows up on
+  hover.
+* TODO Menu should have 'hide sidebar' icon
+  The icon should stay in place, regardless of whether the note sidebar is
+  visible or not.
 * TODO Error message 'inbox'
   When there are error messages, a (possibly blinking?) icon should pop up.
   (This icon should reflect the severity of the worst error.) Clicking on the
