@@ -5,6 +5,8 @@ import { $doc, $view } from './shared.js'
 import htmlifyMarkdown from './htmlify-markdown.js'
 import localNotes from './localnotes.js'
 
+const MOUSE_DRAG_PX = 8                        // movement counted as a drag
+
 export function showNote(note) {
   if (!note) { return }
   $view.dataset.id = note.id
@@ -21,14 +23,19 @@ function showSource(text) {
   $view.replaceChildren($textarea)
 }
 
-// On mousedown, 2nd click, store text cursor position (before word is hilited).
-let caret
+// On mousedown, 2nd click, store text cursor position (before word hiliting).
+let caret, downX, downY
 $view.addEventListener('mousedown', e => {
+  downX = e.clientX
+  downY = e.clientY
   caret = e.detail === 2                       // on mousedown 2nd click
     ? e.target.selectionStart
     : null
 })
 $view.addEventListener('dblclick', ({ target, clientX, clientY }) => {
+  // Ignore double-click-drag (e.g. extending the word selection).
+  if (Math.hypot(clientX - downX, clientY - downY) > MOUSE_DRAG_PX) { return }
+
   const noteId = $view.dataset.id
   // Go into 'fancy' mode, i.e. display rendered HTML.
   // (HTMLifies the current Markdown.)

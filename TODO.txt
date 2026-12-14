@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [47/47] DONE
+* [48/48] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -162,6 +162,10 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    don't let the returned server result overwrite the local note, but instead
    only update the local note's `synced` value. Also keeping its `dirty: true`
    so that it will be pushed to the server again in the next sync.
+** DONE Allow text selection without switching edit/view mode
+   CLOSED: [2026-12-14 Mon 15:05]
+   Double click now only counts as double click if cursor is held still. To
+   hilite text double click and drag the cursor during the click.
 * TODO Create note option
 * TODO Delete note option
 * TODO Error message 'inbox'
