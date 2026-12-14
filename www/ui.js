@@ -153,7 +153,7 @@ async function push({ dirty, ...note }) {
   const remoteNote = note.synced
     ? await remoteNotes.update(note)
     : await remoteNotes.create(note)
-  return localNotes.set(remoteNote)
+  return localNotes.set(remoteNote, note.updated)
 }
 
 // Synchronize all notes with server (in parallel).

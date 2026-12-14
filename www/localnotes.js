@@ -92,14 +92,34 @@ export default class localNotes {
       .then(note => note === undefined ? null : note)
   }
 
-  // Resolves to note on success. Rejects on failure.
-  static set(note) {
-    return localNotes.#request('readwrite', s => s.put(note))
-      .then(() => { localNotes.#notify(note); return note })
+  // Resolves to note written locally on success. Rejects on failure.
+  //
+  // If 'prevUpdated' is given, checks if it differs from local note's
+  // 'updated' value before writing note. If they differ, the local note is not
+  // overwritten (it has been updated by user during the server roundtrip, so
+  // local version is now the most current).---Instead write only the `synced`
+  // value from the server to the local note. Crucially, also keep `dirty:
+  // true` set on the local note, so that the next sync will push the note
+  // again.
+  static set(note, prevUpdated) {
+    const func = prevUpdated === undefined
+      ? (s, setResult) => { s.put(note); setResult(note) }
+      : (s, setResult) => {
+        s.get(note.id).onsuccess = e => {
+          const cur = e.target.result
+          const out = cur && cur.updated !== prevUpdated
+            ? { ...cur, synced: note.synced }  // keep local (keeps 'dirty')
+            : note                             // keep remote (drops 'dirty')
+          s.put(out)
+          setResult(out)
+        }
+      }
+    return localNotes.#request('readwrite', func)
+      .then(note => { localNotes.#notify(note); return note })
   }
 
   // Resolves to the resulting note. Rejects on failure. Autoupdates 'created',
-  // 'updated' and 'dirty' properties.
+  // 'updated' and 'dirty' properties, and makes sure that 'text' is set.
   //
   // Update or create note. Unspecified properties retain any previous value.
   // If the given values are identical to previously stored ones, nothing is

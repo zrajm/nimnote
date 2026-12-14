@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [46/46] DONE
+* [47/47] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -156,7 +156,41 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    way.)
 ** DONE Added network timeout
    CLOSED: [2026-12-14 Mon 10:11]
-* TODO Create button
+** DONE Keep and resync user edits done during sync
+   CLOSED: [2026-12-14 Mon 14:25]
+   If a user modifies a note while it is being synced with the server, then
+   don't let the returned server result overwrite the local note, but instead
+   only update the local note's `synced` value. Also keeping its `dirty: true`
+   so that it will be pushed to the server again in the next sync.
+* TODO Create note option
+* TODO Delete note option
+* TODO Error message 'inbox'
+  When there are error messages, a (possibly blinking?) icon should pop up.
+  (This icon should reflect the severity of the worst error.) Clicking on the
+  icon should show the current error messages. Clicking on an error message
+  should show the relevant note.
+
+  Each note should, at maximum, have one error associated with them in this
+  menu, and as the error status changes, so should its error message. When the
+  error for a note is resolved the error message should disappear. When all
+  error messages have disappeared the 'error inbox' icon should disappear.
+
+  Inspiration is PalmOS 4.0 'Attention Manager'.
+  https://palm.wiki/development/docs/601/PalmOSCompanion/AttnsAndAlarms.html
+* TODO Sync symbols for individual notes
+  This is intended to give the user a more fine-grained sense of what's going
+  on (and when).
+
+  As a note is synced, there should be a symbol in its note menu entry
+  indicating that it is being synced. (The global sync symbol should also be
+  kept. -- Note that multiple notes may be syncing at the same time, so that
+  multiple syncing symbols are shown.
+
+  Also, if there's a conflict during sync, the rotating arrow should be
+  replaced by a (red?) warning symbol for that specific note.
+
+  Also also, a slashed through cloud symbol should be used to indicate that a
+  note is in need of syncing, but hasn't yet been synced.
 * TODO Improve note delete on server
   Currently the delete will delete any note, without verifying it's 'synced'
   version is the same as the client's. This is bad, since it means that that it
