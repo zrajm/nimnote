@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [44/44] DONE
+* [45/45] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -149,9 +149,11 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    CLOSED: [2026-12-14 Mon 01:19]
    Don't just sync when GUI loads. Move sync to its own function, which can be
    invoked at any point.
-* TODO Cleanup
-  How does handleErrors() fire? Once per note? after all of them have synced?
-  Go through issues created by previous commit & fix.
+** DONE Improved error handling
+   CLOSED: [2026-12-14 Mon 09:03]
+   Syncing now emits a 'sync:error' event when fetching goes wrong, and
+   showError() now collects all errors. (Though not in a particularly pretty
+   way.)
 * TODO Create button
 * TODO Improve note delete on server
   Currently the delete will delete any note, without verifying it's 'synced'

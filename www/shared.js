@@ -22,7 +22,9 @@ export function html(x) {
 const $dialog = $doc.querySelector('dialog')
 const $msg    = $dialog.querySelector('#msg')
 export function showError(errMsg) {
-  $msg.textContent = errMsg
+  const [$div] = html('<li>')
+  $div.textContent = errMsg
+  $msg.append($div)
   $dialog.showModal()
 }
 

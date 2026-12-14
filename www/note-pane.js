@@ -6,12 +6,13 @@ import htmlifyMarkdown from './htmlify-markdown.js'
 import localNotes from './localnotes.js'
 
 export function showNote(note) {
+  if (!note) { return }
+  $view.dataset.id = note.id
   if ($view.classList.contains('fancy')) {
     htmlifyMarkdown($view, note.text)
   } else {
     showSource(note.text)
   }
-  $view.dataset.id = note.id
 }
 
 function showSource(text) {
@@ -60,7 +61,7 @@ $view.addEventListener('dblclick', ({ target, clientX, clientY }) => {
   // (Loads the current note from localStorage and displays it.)
   // FIXME: Can we jump to the position the user clicked on here too?
   localNotes.get(noteId).then(note => {
-    showSource(note.text)
+    showSource(note?.text ?? '')
   })
 })
 

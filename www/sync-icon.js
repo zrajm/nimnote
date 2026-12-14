@@ -4,7 +4,7 @@
 // Add a status icon (a rotating circular arrow) for indicating when server
 // synchronization is occurring.
 
-import { $body, $doc, css, html } from './shared.js'
+import { $body, css, html } from './shared.js'
 
 $body.append(...html(`<div class="sync">
   <svg fill="none" stroke="currentColor" stroke-width="2" width="24"
@@ -29,8 +29,5 @@ body.syncing .sync { display: block }
 @keyframes spin {
   to { transform: rotate(360deg); }
 }`)
-
-$doc.addEventListener('sync:start', () => $body.classList.add('syncing'))
-$doc.addEventListener('sync:end',   () => $body.classList.remove('syncing'))
 
 //EOF

@@ -107,6 +107,10 @@ dialog {
   box-shadow: 0 10px 30px #0008, 0 0 0 99999px #0008;
   h2 { margin: 0 }
   max-width: 50ch;
+  ul#msg {
+    padding-left: 16px;
+    li { margin: 5px 0; }
+  }
   button {
     &:hover { background: #fff3; border-radius: 4px }
     border: 0; background: #0000;

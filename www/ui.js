@@ -1,7 +1,7 @@
 // -*- mode: js; js-indent-level: 2; -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 
-import { html, showError, $doc, $nav, $view } from './shared.js'
+import { html, showError, $body, $doc, $nav, $view } from './shared.js'
 import './resize-menu.js'
 import './search.js'
 import './sync-icon.js'
@@ -34,10 +34,20 @@ function dateStr(epochMs) {
     + x.timeZoneName.replace(/^GMT(.*)$/, (_, x) => x || '+00:00')
 }
 
-function handleErrors(e) {
-  showError(e instanceof SyncError && e.noteId
-            ? `${e.message} when syncing note '${e.noteId}'`
-            : e.message)
+function handleErrors(err) {
+  let message = err.message
+  const cause = err?.cause
+  if (err?.noteId ?? cause?.noteId) {
+    message += ` (when syncing note with ID '${err?.noteId ?? cause?.noteId}')`
+  }
+  if (cause) {
+    const from = cause?.url ? ` from ${new URL(cause.url, location)}` : ''
+    message += cause instanceof SyncError
+      ? `\n(Received '${cause.message}'${from})`
+      : `\n(Got error '${cause.message}')`
+  }
+  showError(message)
+  console.error(err)                           // also dump to console
 }
 
 // Fetch the heading from a Markdown document.
@@ -78,7 +88,8 @@ async function syncNote(id, remoteSynced) {
   if (remoteSynced == null) {
     if (!localNote.synced) { return push(localNote) }       // never synced
     if (!localNote.dirty ) { return localNotes.delete(id) } // unedited
-    throw Error("Conflict: Edited locally, deleted remotely")
+    throw new SyncError("Conflict: Edited locally, deleted remotely",
+                        { noteId: id })
   }
 
   // Remote unchanged (same `synced`): Push if local has changed.
@@ -89,7 +100,8 @@ async function syncNote(id, remoteSynced) {
 
   // Remote changed: Pull, unless we also edited locally.
   if (!localNote.dirty) { return pull(id) }
-  throw Error("Conflict: Edited both locally and remotely")
+  throw new SyncError("Conflict: Edited both locally and remotely",
+                      { noteId: id })
 }
 
 function titleStr(note) {
@@ -145,38 +157,27 @@ async function push({ dirty, ...note }) {
 }
 
 // Synchronize all notes with server (in parallel).
-async function syncAllNotes() {
-  $doc.dispatchEvent(new Event('sync:start'))
-  await Promise.all([
-    localNotes.list()                          // contains `id`
-      .catch(() => { throw Error("Can't list local notes") }),
-    remoteNotes.list()
-      .then(reply => reply.list)               // contains `{ id, synced }`
-      .catch(() => { throw Error("Can't fetch note list from server") }),
-  ]).then(([localIds, remoteInfo]) => {
-    // localIds   = list of local note `id`s
-    // remoteInfo = list of remote `{ id, synced }`.
-    let errors = [], total = 0
-    return Promise.all(Array.from(
-      (function* (r, l) {
-        // Go through remote notes & remove matching local ones.
-        for (const { id, synced } of r) { yield [id, synced]; l.delete(id) }
-        // Then process remaining local notes.
-        for (const   id           of l) { yield [id, null  ] }
-      })(remoteInfo, localIds),
-      ([id, synced]) => syncNote(id, synced)
-        .catch(error => errors.push([id, error]))
-        .then(() => { total ++ })
-    )).then(() => {
-      if (errors.length) {
-        console.error(`${errors.length} (of ${total}) notes failed to sync`)
-        for (const [id, error] of errors) {
-          console.error(`● Note '${id}':`, error)
-        }
-      }
-    })
-  }).catch(handleErrors)
-  $doc.dispatchEvent(new Event('sync:end'))
+function syncAllNotes() {
+  function fireEvent(detail) {
+    const name = detail instanceof Error ? 'error' : detail
+    $doc.dispatchEvent(new CustomEvent(`sync:${name}`, { detail }))
+  }
+  fireEvent('start')
+  return Promise.all([
+    remoteNotes.list().then(x => x.list),      // contains `{ id, synced }`
+    localNotes.list(),                         // contains `id`
+  ]).then(([remoteInfo, localIds]) => {
+    const jobs = []
+    for (const { id, synced } of remoteInfo) {
+      localIds.delete(id)
+      jobs.push(syncNote(id, synced).catch(fireEvent))
+    }
+    for (const id of localIds) {
+      jobs.push(syncNote(id, null).catch(fireEvent))
+    }
+    return Promise.all(jobs)                   // wait for every note
+  }).catch(fireEvent)                          // list() failures -> sync:error
+    .finally(() => fireEvent('end'))
 }
 
 function handleNoteMenuClick(event) {
@@ -211,8 +212,12 @@ async function showFirstNote() {
 /** Main *********************************************************************/
 
 $nav.addEventListener('click', handleNoteMenuClick)
+$doc.addEventListener('sync:start', () => $body.classList.add('syncing'))
+$doc.addEventListener('sync:end',   () => $body.classList.remove('syncing'))
+$doc.addEventListener('sync:error', e  => handleErrors(e.detail))
+
 localNotes.onChange(note => updateNoteMenuItem(note))
-populateNoteMenu().then(showFirstNote)
-syncAllNotes().then(showFirstNote)
+populateNoteMenu().finally(showFirstNote)
+syncAllNotes().finally(showFirstNote)
 
 //EOF

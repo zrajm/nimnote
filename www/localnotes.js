@@ -12,6 +12,8 @@
 //
 // For set() and update() the 'id' property must be set.
 
+import { SyncError } from './remotenotes.js'
+
 const DB_NAME = 'nimnote'
 const STORE   = 'notes'
 
@@ -124,6 +126,7 @@ export default class localNotes {
           if (merged[k] == null) { delete merged[k] }
         }
         const now = Date.now()
+        merged.text    ??= ''
         merged.created ??= old?.created ?? now
         merged.updated   = note.updated ?? now
         merged.dirty     = true
@@ -161,7 +164,9 @@ export default class localNotes {
       }
       tx.oncomplete = () => resolve(ids)
       tx.onabort    = () => reject(tx.error)
-    }))
+    })).catch(err => {
+      throw new SyncError("Can't list local notes", { cause: err })
+    })
   }
 }
 
