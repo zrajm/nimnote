@@ -6,7 +6,7 @@ import './resize-menu.js'
 import './search.js'
 import './sync-icon.js'
 import './new-note.js'
-import { updateNotePane } from './note-pane.js'
+import { showNote } from './note-pane.js'
 import localNotes from './localnotes.js'
 import remoteNotes, { SyncError } from './remotenotes.js'
 
@@ -67,19 +67,29 @@ function insertSorted($parent, $elem) {
   $parent.insertBefore($elem, children[lo] ?? null)
 }
 
-// Make sure we have the latest version of each note, and populate the
-// left-hand index menu with note data. FIXME: Sync is simplistic, we only
-// check if server timestamp is the same as local timestamp, and if it isn't
-// local note is overwritten by server note.)
-async function syncNote(remoteNoteInfo) {
-  const localNote = await localNotes.get(remoteNoteInfo.id)
+// Synchronize an individual note with server.
+async function syncNote(id, remoteSynced) {
+  const localNote = await localNotes.get(id)
 
-  // Get note from cache (if exists and is newer or same as note on server).
-  if (localNote && localNote.updated >= remoteNoteInfo.updated) { return }
+  // Local missing: Pull.
+  if (!localNote) { return pull(id) }
 
-  // Get note info from server.
-  const remoteNote = await remoteNotes.get(remoteNoteInfo.id)
-  await localNotes.set(remoteNote) // FIXME: Handle failure to write note
+  // Remote missing: Push if new, delete if deleted remotely.
+  if (remoteSynced == null) {
+    if (!localNote.synced) { return push(localNote) }       // never synced
+    if (!localNote.dirty ) { return localNotes.delete(id) } // unedited
+    throw Error("Conflict: Edited locally, deleted remotely")
+  }
+
+  // Remote unchanged (same `synced`): Push if local has changed.
+  if (localNote.synced === remoteSynced) {
+    if (!localNote.dirty) { return }           // local is unchanged
+    return push(localNote)                     // edited locally only
+  }
+
+  // Remote changed: Pull, unless we also edited locally.
+  if (!localNote.dirty) { return pull(id) }
+  throw Error("Conflict: Edited both locally and remotely")
 }
 
 function titleStr(note) {
@@ -106,19 +116,66 @@ function updateNoteMenuItem(note) {
   insertSorted($nav, $item)                    // insert (or move) in menu
 }
 
+// Populate note menu with all the local notes.
+async function populateNoteMenu() {
+  try {
+    await Promise.allSettled(Array.from(
+      await localNotes.list(),
+      id => localNotes.get(id).then(updateNoteMenuItem),
+    ))
+  } catch (e) {
+    showError(`Client error: Can't show menu: ${e}`)
+  }
+}
+
+// Fetch the remote note and store it locally,
+// or delete locally if tombstone was fetched.
+async function pull(id) {
+  const remoteNote = await remoteNotes.get(id)
+  if (remoteNote.deleted) { return localNotes.delete(id) }
+  return localNotes.set(remoteNote)
+}
+
+// Push local note (minus `dirty`) & store reply (has new `synced`).
+async function push({ dirty, ...note }) {
+  const remoteNote = note.synced
+    ? await remoteNotes.update(note)
+    : await remoteNotes.create(note)
+  return localNotes.set(remoteNote)
+}
+
 // Synchronize all notes with server (in parallel).
 async function syncAllNotes() {
   $doc.dispatchEvent(new Event('sync:start'))
-  await remoteNotes.list().then(async noteList => {
-    await Promise.all(noteList.list.map(syncNote))
-    // FIXME: Push notes that only exist locally to server
-
-    // When notes are loaded, load first item in note menu into note pane.
-    const id = $nav.querySelector('[data-id]')?.dataset.id
-    if (id) {                                    // at least one note in menu
-      updateNotePane(await localNotes.get(id))   //   load into note pane
-    }
-  }).catch(handleErrors)  // catches only 1st error, but sync continues
+  await Promise.all([
+    localNotes.list()                          // contains `id`
+      .catch(() => { throw Error("Can't list local notes") }),
+    remoteNotes.list()
+      .then(reply => reply.list)               // contains `{ id, synced }`
+      .catch(() => { throw Error("Can't fetch note list from server") }),
+  ]).then(([localIds, remoteInfo]) => {
+    // localIds   = list of local note `id`s
+    // remoteInfo = list of remote `{ id, synced }`.
+    let errors = [], total = 0
+    return Promise.all(Array.from(
+      (function* (r, l) {
+        // Go through remote notes & remove matching local ones.
+        for (const { id, synced } of r) { yield [id, synced]; l.delete(id) }
+        // Then process remaining local notes.
+        for (const   id           of l) { yield [id, null  ] }
+      })(remoteInfo, localIds),
+      ([id, synced]) => syncNote(id, synced)
+        .catch(error => errors.push([id, error]))
+        .then(() => { total ++ })
+    )).then(() => {
+      if (errors.length) {
+        console.error(`${errors.length} (of ${total}) notes failed to sync`)
+        for (const [id, error] of errors) {
+          console.error(`● Note '${id}':`, error)
+        }
+      }
+    })
+  }).catch(handleErrors)
   $doc.dispatchEvent(new Event('sync:end'))
 }
 
@@ -139,14 +196,23 @@ function handleNoteMenuClick(event) {
   // Load selected note into editing pane.
   const noteId = $a.dataset.id
   localNotes.get(noteId).then(note => {
-    updateNotePane(note)
+    showNote(note)
   })
+}
+
+// If no note is loaded, load first menu item into note pane.
+async function showFirstNote() {
+  if ($view.dataset.id) { return }             // pane already has a note
+  const id = $nav.querySelector('[data-id]')?.dataset.id
+  if (!id) { return }                          // no notes in menu
+  showNote(await localNotes.get(id))           // load into note pane
 }
 
 /** Main *********************************************************************/
 
 $nav.addEventListener('click', handleNoteMenuClick)
 localNotes.onChange(note => updateNoteMenuItem(note))
-syncAllNotes()
+populateNoteMenu().then(showFirstNote)
+syncAllNotes().then(showFirstNote)
 
 //EOF
