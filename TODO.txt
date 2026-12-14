@@ -166,7 +166,8 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    CLOSED: [2026-12-14 Mon 15:05]
    Double click now only counts as double click if cursor is held still. To
    hilite text double click and drag the cursor during the click.
-* TODO Create note option
+** DONE Make 'create note' button work
+   CLOSED: [2026-12-14 Mon 15:21]
 * TODO Delete note option
 * TODO Error message 'inbox'
   When there are error messages, a (possibly blinking?) icon should pop up.

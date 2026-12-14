@@ -10,15 +10,6 @@ import { showNote } from './note-pane.js'
 import localNotes from './localnotes.js'
 import remoteNotes, { SyncError } from './remotenotes.js'
 
-// Returns 12 char (URL-safe, unpadded) base64 string (with 72 bit randomness).
-// Character set is [a-zA-Z0-9_-] (= 6 bits per character).
-function randomNoteId() {
-  const b64url = { '+': '-', '/': '_' }
-  return btoa(String.fromCharCode(
-    ...crypto.getRandomValues(new Uint8Array(9))
-  )).replace(/[+\/]/g, c => b64url[c])
-}
-
 function dateStr(epochMs) {
   if (epochMs == null) { return null }
   const x = new Intl.DateTimeFormat('en-US', {

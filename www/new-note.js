@@ -3,7 +3,18 @@
 //
 // Add plus button in bottom right corner for creating a note.
 
-import { $body, css, html } from './shared.js'
+import { $body, $view, css, html, showError } from './shared.js'
+import { showNote } from './note-pane.js'
+import localNotes from './localnotes.js'
+
+// Returns 12 char (URL-safe, unpadded) base64 string (with 72 bit randomness).
+// Character set is [a-zA-Z0-9_-] (= 6 bits per character).
+function randomNoteId() {
+  const b64url = { '+': '-', '/': '_' }
+  return btoa(String.fromCharCode(
+    ...crypto.getRandomValues(new Uint8Array(9))
+  )).replace(/[+\/]/g, c => b64url[c])
+}
 
 /* Floating Action Button */
 const [$button] = html(
@@ -29,8 +40,26 @@ css(`
 
 $body.append($button)
 
-$button.addEventListener('click', e => {
-  console.log('Will create new note')
+$button.addEventListener('click', async () => {
+  try {
+    // Save the note currently being edited.
+    const $textarea = $view.querySelector('textarea')
+    if ($textarea) {
+      await localNotes.update({ id: $view.dataset.id, text: $textarea.value })
+    }
+    // Create the new note, and open it in edit mode.
+    const note = await localNotes.update({ id: randomNoteId(), text: '' })
+    $view.classList.remove('fancy')
+    showNote(note)
+    $button.blur()                             // don't leave focus on button
+    requestAnimationFrame(() => {              // focus after layout/paint
+      const $new = $view.querySelector('textarea')
+      $new?.focus()
+      $new?.setSelectionRange(0, 0)            // caret at start
+    })
+  } catch (e) {
+    showError(`Can't create note: ${e.message}`)
+  }
 })
 
 //EOF
