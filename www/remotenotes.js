@@ -44,7 +44,8 @@ function encodeParams(obj) {
 // Returns promise that resolves to JSON.
 async function request(method, params = {}, note) {
   const url = API_URL + encodeParams(params)
-  const err = { noteId: params?.id, url }      // nullish 'noteId' for list()
+  const id = params?.id ?? note?.id
+  const err = { noteId: id, url }              // nullish 'noteId' for list()
   const reply = await fetch(url, {
     method,
     headers: {
@@ -64,6 +65,9 @@ async function request(method, params = {}, note) {
   if (!reply.ok) {
     if (typeof body !== 'object' || Array.isArray(body)) { body = null }
     throw new SyncError({ ...body, status: reply.status }, err)
+  }
+  if (id && id !== body?.id) {                 // for all but list()
+    throw new SyncError(`Bad note ID '${body?.id ?? 'none'}' in response`, err)
   }
   return body                                  // object or null
 }
