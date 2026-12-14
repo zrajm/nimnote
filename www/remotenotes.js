@@ -46,17 +46,21 @@ async function request(method, params = {}, note) {
   const url = API_URL + encodeParams(params)
   const id = params?.id ?? note?.id
   const err = { noteId: id, url }              // nullish 'noteId' for list()
-  const reply = await fetch(url, {
-    method,
-    headers: {
-      "Accept"      : "application/json",
-      "Content-Type": "application/json",
-    },
-    body: note != null ? JSON.stringify(note) : null,
-  })
-  const text = await reply.text()
+  let reply, text, body
+  try {
+    reply = await fetch(url, {
+      method,
+      headers: {
+        "Accept"      : "application/json",
+        "Content-Type": "application/json",
+      },
+      body: note != null ? JSON.stringify(note) : null,
+    })
+    text = await reply.text()
+  } catch (cause) {
+    throw new SyncError('Network error', { ...err, cause })
+  }
   if (/^#!/.test(text)) { throw new SyncError('Source code in response', err) }
-  let body
   try {
     body = text ? JSON.parse(text) : null      // must be '' or JSON
   } catch {
