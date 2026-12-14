@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [45/45] DONE
+* [46/46] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -154,6 +154,8 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    Syncing now emits a 'sync:error' event when fetching goes wrong, and
    showError() now collects all errors. (Though not in a particularly pretty
    way.)
+** DONE Added network timeout
+   CLOSED: [2026-12-14 Mon 10:11]
 * TODO Create button
 * TODO Improve note delete on server
   Currently the delete will delete any note, without verifying it's 'synced'

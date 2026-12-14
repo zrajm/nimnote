@@ -2,6 +2,7 @@
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 
 const API_URL = 'api/notes'
+const FETCH_TIMEOUT_MS = 15_000                // 15 seconds
 
 // `message` is a string, or an object from parsed Nimnote API response
 // (`message` from this object is used, or if missing then `status` and
@@ -55,10 +56,13 @@ async function request(method, params = {}, note) {
         "Content-Type": "application/json",
       },
       body: note != null ? JSON.stringify(note) : null,
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     })
     text = await reply.text()
   } catch (cause) {
-    throw new SyncError('Network error', { ...err, cause })
+    throw new SyncError(
+      cause?.name === 'TimeoutError' ? 'Request timed out' : 'Network error',
+      { ...err, cause })
   }
   if (/^#!/.test(text)) { throw new SyncError('Source code in response', err) }
   try {
