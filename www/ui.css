@@ -78,15 +78,11 @@ article.pane {
   height: 100%;
   padding: .25rem .5rem;
   overflow: auto;
-}
-
-article.pane:not(.fancy) {
-  white-space: pre;
-  font-family: Consolas, "Lucida Console", "Courier New", monospace;
-}
-
-article.pane.fancy {
   font-family: serif;
+  &.editing {
+    white-space: pre;
+    font-family: Consolas, "Lucida Console", "Courier New", monospace;
+  }
 }
 
 textarea {
