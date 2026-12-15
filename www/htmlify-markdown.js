@@ -22,7 +22,7 @@ function modifyTextNodes(func, node = document.body) {
     case Node.TEXT_NODE: func(node); return
     case Node.ELEMENT_NODE: switch (node.tagName) {
       // These tags shouldn't be processed.
-      case 'PRE': case 'SCRIPT': case 'STYLE': case 'SVG': case 'TT': return
+      case 'PRE': case 'SCRIPT': case 'STYLE': case 'svg': case 'TT': return
     }
   }
   for (const child of node.childNodes) { modifyTextNodes(func, child) }

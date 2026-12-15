@@ -56,9 +56,6 @@ main {
   flex: 1;
   overflow: auto;
 }
-.note { display: none; }
-.note:target { display: block; }
-main:not(:has(.note:target)) #note1 { display: block; }
 
 aside {
   position: relative;
