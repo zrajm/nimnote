@@ -1,7 +1,7 @@
 // -*- mode: js; js-indent-level: 2; -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 
-import { html, showError, $body, $doc, $nav, $view } from './shared.js'
+import { html, showError, $body, $doc, $nav, $pane } from './shared.js'
 import './resize-menu.js'
 import './search.js'
 import './sync-icon.js'
@@ -180,10 +180,10 @@ function handleNoteMenuClick(event) {
   event.preventDefault()
 
   // In edit mode, save current note locally.
-  const $textarea = $view.querySelector('textarea')
+  const $textarea = $pane.querySelector('textarea')
   if ($textarea) {
     localNotes.update({
-      id  : $view.dataset.id,
+      id  : $pane.dataset.id,
       text: $textarea.value,
     })
   }
@@ -196,7 +196,7 @@ function handleNoteMenuClick(event) {
 
 // If no note is loaded, load first menu item into note pane.
 async function showFirstNote() {
-  if ($view.dataset.id) { return }             // pane already has a note
+  if ($pane.dataset.id) { return }             // pane already has a note
   const id = $nav.querySelector('[data-id]')?.dataset.id
   if (!id) { return }                          // no notes in menu
   showNote(await localNotes.get(id))           // load into note pane

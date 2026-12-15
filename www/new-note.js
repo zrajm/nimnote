@@ -3,7 +3,7 @@
 //
 // Add plus button in bottom right corner for creating a note.
 
-import { $body, $view, css, html, showError } from './shared.js'
+import { $body, $pane, css, html, showError } from './shared.js'
 import { showNote } from './note-pane.js'
 import localNotes from './localnotes.js'
 
@@ -43,17 +43,17 @@ $body.append($button)
 $button.addEventListener('click', async () => {
   try {
     // Save the note currently being edited.
-    const $textarea = $view.querySelector('textarea')
+    const $textarea = $pane.querySelector('textarea')
     if ($textarea) {
-      await localNotes.update({ id: $view.dataset.id, text: $textarea.value })
+      await localNotes.update({ id: $pane.dataset.id, text: $textarea.value })
     }
     // Create the new note, and open it in edit mode.
     const note = await localNotes.update({ id: randomNoteId(), text: '' })
-    $view.classList.remove('fancy')
+    $pane.classList.remove('fancy')
     showNote(note)
     $button.blur()                             // don't leave focus on button
     requestAnimationFrame(() => {              // focus after layout/paint
-      const $new = $view.querySelector('textarea')
+      const $new = $pane.querySelector('textarea')
       $new?.focus()
       $new?.setSelectionRange(0, 0)            // caret at start
     })

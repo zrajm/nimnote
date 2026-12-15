@@ -74,18 +74,18 @@ aside {
   &.hover:after { opacity: 0.8; background: var(--accent) }
 }
 
-article#view {
+article.pane {
   height: 100%;
   padding: .25rem .5rem;
   overflow: auto;
 }
 
-article#view:not(.fancy) {
+article.pane:not(.fancy) {
   white-space: pre;
   font-family: Consolas, "Lucida Console", "Courier New", monospace;
 }
 
-article#view.fancy {
+article.pane.fancy {
   font-family: serif;
 }
 
