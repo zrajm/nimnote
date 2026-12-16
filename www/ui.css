@@ -81,6 +81,8 @@ aside {
     white-space: pre;
     font-family: Consolas, "Lucida Console", "Courier New", monospace;
   }
+  &[data-pane="view"] > .edit,
+  &[data-pane="edit"] > .view { display: none }
 }
 
 textarea {

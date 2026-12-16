@@ -1,7 +1,11 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [48/48] DONE
+active
+focused
+selected
+
+* [50/51] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -170,6 +174,16 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    CLOSED: [2026-12-14 Mon 15:21]
 ** DONE Search icon should be a placeholder icon
    CLOSED: [2026-12-14 Mon 21:40]
+* TODO Submit search on <input> losing focus
+* TODO Focus pane on load
+* TODO Focus pane when switching mode
+* TODO Keyboard shortcuts
+  <qualifier>+N = new note
+  <qualifier>+F = search
+  <qualifier>+<?> = delete note
+* TODO Font & button size
+  Font should scale with screen in a sensible manner. What exactly does that
+  mean though?
 * TODO Auto-sync to server
   See also below..
 * TODO Delete note option

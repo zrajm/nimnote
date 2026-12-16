@@ -6,7 +6,7 @@ import './resize-menu.js'
 import './search.js'
 import './sync-icon.js'
 import './new-note.js'
-import { showNote } from './note-pane.js'
+import { loadPane } from './note-pane.js'
 import localNotes from './localnotes.js'
 import remoteNotes, { SyncError } from './remotenotes.js'
 
@@ -174,32 +174,19 @@ function syncAllNotes() {
 }
 
 function handleNoteMenuClick(event) {
-  const $a = event.target.closest('a[data-id]')
   const { button: nonLeft, metaKey, ctrlKey, shiftKey, altKey } = event
-  if (!$a || nonLeft || metaKey || ctrlKey || shiftKey || altKey) { return }
+  if (nonLeft || metaKey || ctrlKey || shiftKey || altKey) { return }
   event.preventDefault()
-
-  // In edit mode, save current note locally.
-  const $textarea = $pane.querySelector('textarea')
-  if ($textarea) {
-    localNotes.update({
-      id  : $pane.dataset.id,
-      text: $textarea.value,
-    })
-  }
-  // Load selected note into pane.
-  const noteId = $a.dataset.id
-  localNotes.get(noteId).then(note => {
-    showNote(note)
-  })
+  const noteId = event.target.closest('a[data-id]')?.dataset?.id
+  loadPane($pane, noteId)
 }
 
 // If no note is loaded, load first menu item into note pane.
-async function showFirstNote() {
+function loadFirstMenuItem() {
   if ($pane.dataset.id) { return }             // pane already has a note
-  const id = $nav.querySelector('[data-id]')?.dataset.id
-  if (!id) { return }                          // no notes in menu
-  showNote(await localNotes.get(id))           // load into note pane
+  const $firstMenuItem = $nav.querySelector('[data-id]')
+  const noteId = $firstMenuItem?.dataset.id
+  loadPane($pane, noteId)
 }
 
 /** Main *********************************************************************/
@@ -210,7 +197,7 @@ $doc.addEventListener('sync:end',   () => $body.classList.remove('syncing'))
 $doc.addEventListener('sync:error', e  => handleErrors(e.detail))
 
 localNotes.onChange(note => updateNoteMenuItem(note))
-populateNoteMenu().finally(showFirstNote)
-syncAllNotes().finally(showFirstNote)
+populateNoteMenu().finally(loadFirstMenuItem)
+syncAllNotes().finally(loadFirstMenuItem)
 
 //EOF
