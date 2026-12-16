@@ -181,6 +181,7 @@ selected
   <qualifier>+N = new note
   <qualifier>+F = search
   <qualifier>+<?> = delete note
+  <qualifier>+<?> = switch edit/view mode
 * TODO Font & button size
   Font should scale with screen in a sensible manner. What exactly does that
   mean though?

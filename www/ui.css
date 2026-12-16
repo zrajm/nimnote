@@ -1,7 +1,8 @@
 /* -*- mode: css; css-indent-offset: 2; -*- */
 /* Copyright (c) 2026 by zrajm. License: GPLv2. */
 
-* { box-sizing: border-box; }
+html { box-sizing: border-box; }
+*, :before, :after { box-sizing: inherit; text-indent: 0 }
 
 html {
   color-scheme: light dark;
@@ -51,6 +52,12 @@ aside {
   }
   border-right: 1px solid #8883;
   background: #8881;
+}
+
+input, [data-pane] {
+  &:focus-within {
+    outline: 1px solid var(--accent); outline-offset: -1px;
+  }
 }
 
 main {
