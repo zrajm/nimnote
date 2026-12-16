@@ -1,10 +1,9 @@
 // -*- mode: js; js-indent-level: 2; -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 //
-// This is only responsible for HTMLifying Markdown, and inserting it into the
-// DOM. After insertion we traverse the tree and curlify any straight quotes as
-// well (this is easier to do in the DOM, since we then don't have to avoid
-// trampling on any HTML attributes etc).
+// This turns markdown into DOM nodes and traverse the nodes to curlify quotes
+// (curlification is easier in the DOM, since that avoids trampling on the HTML
+// tags themselves).
 
 // Baremark + addons.
 import './baremark/baremark.js'
@@ -15,25 +14,30 @@ import './baremark/addon/id.js'
 import './baremark/addon/meta.js'
 import './baremark/addon/toc.js'
 import { quotecurl } from './quotecurl/quotecurl.mjs'
+import { html } from './shared.js'
 
-// Process all text nodes in the DOM.
-function modifyTextNodes(func, node = document.body) {
-  switch (node.nodeType) {
-    case Node.TEXT_NODE: func(node); return
-    case Node.ELEMENT_NODE: switch (node.tagName) {
-      // These tags shouldn't be processed.
-      case 'PRE': case 'SCRIPT': case 'STYLE': case 'svg': case 'TT': return
+// Process text in given DOM nodes. Return array of DOM nodes.
+const SKIP_REGEX = /^(CODE|KBD|PRE|SAMP|SCRIPT|STYLE|svg|TEXTAREA|TT)$/
+function modifyTextNodes(func, nodes = []) {
+  for (const node of nodes) {
+    switch (node.nodeType) {
+      case Node.TEXT_NODE   : func(node); continue
+      case Node.ELEMENT_NODE: if (SKIP_REGEX.test(node.tagName)) { continue }
     }
+    modifyTextNodes(func, node.childNodes)
   }
-  for (const child of node.childNodes) { modifyTextNodes(func, child) }
+  return nodes
 }
 
-// HTMLifies Markdown and inserts it into the specified element.
-export default function htmlifyMarkdown($el, markdown) {
-  const html = baremark(markdown).replace(/[\b]/, '<span caret></span>')
-  $el.innerHTML = html
-  // Traverse the resulting elements and curlifiy quotes.
-  modifyTextNodes(node => node.data = quotecurl(node.data), $el)
+// HTMLify markdown, curify quotes. Return array of DOM nodes.
+// If <caret> is given, insert a '<span caret></span>' there.
+export default function htmlifyMarkdown(markdown = '', caret = null) {
+  if (caret != null) {
+    markdown = markdown.slice(0, caret) + '\b' + markdown.slice(caret)
+  }
+  return modifyTextNodes(
+    node => node.data = quotecurl(node.data),
+    html(baremark(markdown).replace(/[\b]/, '<span caret></span>')))
 }
 
 //EOF

@@ -13,7 +13,7 @@ export function showNote(note) {
   if ($pane.classList.contains('editing')) {
     showSource(note.text)
   } else {
-    htmlifyMarkdown($pane, note.text)
+    $pane.replaceChildren(...htmlifyMarkdown(note.text))
   }
 }
 
@@ -53,19 +53,14 @@ $pane.addEventListener('dblclick', ({ target, clientX, clientY }) => {
   //
   // Insert backspace character at cursor position. (This survives Markdown
   // conversion, and we late insert an element to scroll to here.)
-  const scrollToMouse = caret != null        // non-nullish
-  localNotes.update({
-    id  : noteId,
-    text: target.value,
-  })
-  const noteText = scrollToMouse
-    ? (x => x.slice(0, caret) + '\b' + x.slice(caret))(target.value)
-    : target.value
-  htmlifyMarkdown($pane, noteText)
+  const noteText = target.value
+  localNotes.update({ id: noteId, text: noteText })
+  $pane.replaceChildren(...htmlifyMarkdown(noteText, caret))
 
   // Jump to the position user clicked on in Markdown.
-  if (scrollToMouse) {
-    const $anchor = $pane.querySelector('[caret]')
+  if (caret != null) {
+    const $anchor   = $pane.querySelector('[caret]')
+    if (!$anchor) { return }
     const anchorBox = $anchor.getBoundingClientRect()
     $pane.scrollTo({
       top:  $pane.scrollTop  + anchorBox.top  - clientY,
