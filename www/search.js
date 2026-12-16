@@ -1,51 +1,51 @@
 // -*- mode: js; js-indent-level: 2; -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 //
-// Insert search form into <nav>. On search, hide non-matching menu items by
-// adding the 'hidden' attribute.
+// Insert search field into the note menu. On search, hide non-matching menu
+// items by adding the 'hidden' attribute.
 
 import { $nav, css, html } from './shared.js'
 import localNotes from './localnotes.js'
 
-const [$form] = html(`<form><input type=search name=q autocomplete=off placeholder=" ">`)
+const [$input] = html(
+  `<input type=search enterkeyhint=search placeholder="Search…">`)
+$nav.prepend($input)
 
-$nav.prepend($form)
-
-// Hide the search icon when the text gets long enough to run under it.
-const $q = $form.elements.q
+// Hide search icon when text gets long enough to run over it.
 const ctx = document.createElement('canvas').getContext('2d')
-const update = () => {
-  const s = getComputedStyle($q)
+function update() {
+  const s = getComputedStyle($input)
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
   ctx.font = s.font
-  const textWidth = ctx.measureText($q.value).width + parseFloat(s.paddingLeft)
-  const iconWidth = 24 + .5 * rem  // icon + right margin
-  $q.classList.toggle('overlap', textWidth > $q.clientWidth - iconWidth)
+  const textWidth = ctx.measureText($input.value).width + parseFloat(s.paddingLeft)
+  const iconWidth = 24 + .5 * rem              // icon + right margin
+  $input.classList.toggle('overlap', textWidth > $input.clientWidth - iconWidth)
 }
-$q.addEventListener('input', update)
-new ResizeObserver(update).observe($q)
 
-$form.addEventListener('submit', e => {
-  e.preventDefault()
-  const regex = RegExp($form.elements.q.value.trim(), 'i')
-  localNotes.list(regex).then(noteIdSet => {
-    for (const $a of $nav.children) {
-      const menuItemId = $a.dataset.id
-      $a.hidden = menuItemId && !noteIdSet.has(menuItemId)
-    }
-  })
-})
+async function search() {
+  const regex = RegExp($input.value.trim(), 'i')
+  const matchingIds = await localNotes.list(regex)
+  for (const $item of $nav.children) {
+    const itemId = $item?.dataset?.id
+    $item.hidden = itemId && !matchingIds.has(itemId)
+  }
+}
 
-const searchIcon = new URL('search.svg', import.meta.url).href
+new ResizeObserver(update).observe($input)
+$input.addEventListener('change', search)
+$input.addEventListener('blur', search)
+$input.addEventListener('input', update)
+
 css(`
-nav > form { padding: 0; display: flex }
-input {
-  flex: 1; border: 0;
+nav > input {
   padding-left: .5rem; width: 100%;
-  background: url('${searchIcon}') no-repeat right .5rem center / 24px 24px;
+  background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"\
+    width="24" height="24"><path d="m22 24-8-8 2-2 8 8zM16.1 9.4a6.7 6.7 0 1\
+    0-13.4 0 6.7 6.7 0 0 0 13.4 0zm2.7 0A9.4 9.4 0 1 1 0 9.4a9.4 9.4 0 0 1\
+    18.8 0z" fill="%23888"/></svg>') no-repeat right .5rem center / 24px 24px;
   font: inherit;
   &.overlap { background-image: none }
-  &:not(:placeholder-shown) { background-color: #8883 }
+  &:not(:placeholder-shown) { outline: 1px solid #888; outline-offset: -1px }
 }`)
 
 //EOF

@@ -1,11 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-active
-focused
-selected
-
-* [50/51] DONE
+* [50/50] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -174,7 +170,10 @@ selected
    CLOSED: [2026-12-14 Mon 15:21]
 ** DONE Search icon should be a placeholder icon
    CLOSED: [2026-12-14 Mon 21:40]
-* TODO Submit search on <input> losing focus
+** DONE Submit search on <input> losing focus
+   CLOSED: [2026-12-16 Wed 05:01]
+* TODO Pane have a liittle bit of scroll in edit mode
+  Source should not be scrollable at all if it fits in one screen.
 * TODO Focus pane on load
 * TODO Focus pane when switching mode
 * TODO Keyboard shortcuts
