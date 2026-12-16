@@ -6,7 +6,7 @@ import './resize-menu.js'
 import './search.js'
 import './sync-icon.js'
 import './new-note.js'
-import { loadPane } from './note-pane.js'
+import { loadPane } from './panes.js'
 import localNotes from './localnotes.js'
 import remoteNotes, { SyncError } from './remotenotes.js'
 

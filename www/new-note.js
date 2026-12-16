@@ -4,7 +4,7 @@
 // Add plus button in bottom right corner for creating a note.
 
 import { $body, $pane, css, html, showError } from './shared.js'
-import { clearPane } from './note-pane.js'
+import { clearPane } from './panes.js'
 
 /* Floating Action Button */
 const [$button] = html(
