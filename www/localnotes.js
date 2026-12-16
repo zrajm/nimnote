@@ -12,10 +12,9 @@
 //
 // For set() and update() the 'id' property must be set.
 
-import { SyncError } from './remotenotes.js'
-
-const DB_NAME = 'nimnote'
-const STORE   = 'notes'
+const DB_NAME  = 'nimnote'
+const STORE    = 'notes'
+const ID_REGEX = /^[a-zA-Z0-9_-]{12}$/
 
 export default class localNotes {
   static #dbPromise = null
@@ -88,6 +87,9 @@ export default class localNotes {
 
   // Resolves to note, or null if not found. Rejects on other IndexedDB errors.
   static get(id) {
+    if (!ID_REGEX.test(id ?? '')) {
+      throw new TypeError(`Invalid note id '${id}'`)
+    }
     return localNotes.#request('readonly', s => s.get(id))
       .then(note => note === undefined ? null : note)
   }
@@ -102,6 +104,9 @@ export default class localNotes {
   // true` set on the local note, so that the next sync will push the note
   // again.
   static set(note, prevUpdated) {
+    if (!ID_REGEX.test(note?.id ?? '')) {
+      throw new TypeError(`Invalid note id '${note.id}'`)
+    }
     const func = prevUpdated === undefined
       ? (s, setResult) => { s.put(note); setResult(note) }
       : (s, setResult) => {
@@ -133,6 +138,9 @@ export default class localNotes {
   // Delete a property by giving a nullish property value. (Properties
   // 'created', 'updated' and 'dirty' cannot be deleted.)
   static update(note) {
+    if (!ID_REGEX.test(note?.id ?? '')) {
+      throw new TypeError(`Invalid note id '${note.id}'`)
+    }
     return localNotes.#request('readwrite', (store, setResult) => {
       store.get(note.id).onsuccess = e => {
         const old = e.target.result
@@ -161,6 +169,9 @@ export default class localNotes {
   // Resolves to undefined on success. Rejects on failure. Deleting a note
   // which does not exist is not an error.
   static delete(id) {
+    if (!ID_REGEX.test(id ?? '')) {
+      throw new TypeError(`Invalid note id '${id}'`)
+    }
     return localNotes.#request('readwrite', s => s.delete(id))
       .then(() => { localNotes.#notify({ id, deleted: true }) })
   }
@@ -184,8 +195,8 @@ export default class localNotes {
       }
       tx.oncomplete = () => resolve(ids)
       tx.onabort    = () => reject(tx.error)
-    })).catch(err => {
-      throw new SyncError("Can't list local notes", { cause: err })
+    })).catch(cause => {
+      throw new TypeError("Can't list local notes", { cause })
     })
   }
 }
