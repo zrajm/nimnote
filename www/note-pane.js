@@ -10,7 +10,7 @@ const MOUSE_DRAG_PX = 8                        // movement counted as a drag
 export function showNote(note) {
   if (!note) { return }
   $pane.dataset.id = note.id
-  if ($pane.classList.contains('editing')) {
+  if ($pane.dataset.pane === 'edit') {
     showSource(note.text)
   } else {
     $pane.replaceChildren(...htmlifyMarkdown(note.text))
@@ -36,12 +36,15 @@ $pane.addEventListener('dblclick', ({ target, clientX, clientY }) => {
   // Ignore double-click-drag (e.g. extending the word selection).
   if (Math.hypot(clientX - downX, clientY - downY) > MOUSE_DRAG_PX) { return }
 
+  const $pane = target.closest('[data-pane]')
   const noteId = $pane.dataset.id
+  const editMode = $pane.dataset.pane !== 'edit'
+  $pane.dataset.pane = editMode ? 'edit' : 'view'
 
   // Switch to edit mode, displaing Markdown source.
   // (Loads the current note from localStorage and displays it.)
   // FIXME: Can we jump to the position the user clicked on here too?
-  if ($pane.classList.toggle('editing')) {
+  if (editMode) {
     localNotes.get(noteId).then(note => {
       showSource(note?.text ?? '')
     })

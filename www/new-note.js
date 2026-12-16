@@ -49,7 +49,7 @@ $button.addEventListener('click', async () => {
     }
     // Create the new note, and open it in edit mode.
     const note = await localNotes.update({ id: randomNoteId(), text: '' })
-    $pane.classList.add('editing')
+    $pane.dataset.pane = 'edit'
     showNote(note)
     $button.blur()                             // don't leave focus on button
     requestAnimationFrame(() => {              // focus after layout/paint

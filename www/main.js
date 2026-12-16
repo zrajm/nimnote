@@ -187,7 +187,7 @@ function handleNoteMenuClick(event) {
       text: $textarea.value,
     })
   }
-  // Load selected note into editing pane.
+  // Load selected note into pane.
   const noteId = $a.dataset.id
   localNotes.get(noteId).then(note => {
     showNote(note)

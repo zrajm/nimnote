@@ -4,7 +4,7 @@
 export const $doc = document
 export const $nav = document.querySelector('nav')
 export const $body = document.body
-export const $pane = document.querySelector('.pane')
+export const $pane = document.querySelector('[data-pane]')
 export const $aside = document.querySelector('aside')
 
 export function css(css) {
