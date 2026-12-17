@@ -1,10 +1,15 @@
-// -*- mode: js; js-indent-level: 2; -*-
+// -*- mode: js; js-indent-level: 2 -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 //
 // Add a status icon (a rotating circular arrow) for indicating when server
 // synchronization is occurring.
+//
+// This relies on the main program emitting the events 'sync:start' and
+// 'sync:end' at the beginning and end of syncing.
 
 import { $body, css, html } from './shared.js'
+
+/** Main *********************************************************************/
 
 $body.append(...html(`<div class="sync">
   <svg fill="none" stroke="currentColor" stroke-width="2" width="24"

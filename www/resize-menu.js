@@ -1,38 +1,52 @@
-// -*- mode: js; js-indent-level: 2; -*-
+// -*- mode: js; js-indent-level: 2 -*-
 // Make <aside> element horizontally resizable.
 
 import { $aside, $body, $doc } from './shared.js'
 
-const clamp = (value, min, max) => Math.min(Math.max(value, min), max)
-const inDragZone = e => e.clientX >= $aside.getBoundingClientRect().right - 8
+/** Functions ****************************************************************/
 
-// Hilite draggable part on hover.
-$aside.addEventListener('pointermove', e => {
-  $aside.classList.toggle('hover', inDragZone(e))
-})
-$aside.addEventListener('pointerleave', () => {
+function clamp(value, min, max) {
+  return Math.min(Math.max(value, min), max)
+}
+
+function inDragZone(event) {
+  return event.clientX >= $aside.getBoundingClientRect().right - 8
+}
+
+// Turn on hilite on hover.
+function handlePointermove(event) {
+  const x = $aside.classList.toggle('hover', inDragZone(event))
+}
+
+// Turn off hilite when exiting hover.
+function handlePointerleave() {
   $aside.classList.remove('hover')
-})
+}
 
 // Dragging.
-$aside.addEventListener('pointerdown', e => {
-  if (!inDragZone(e)) { return }
-  e.preventDefault()
+function handleMenuPointerdown(event) {
+  if (!inDragZone(event)) { return }
+  event.preventDefault()
   $body.style.userSelect = 'none'
-  const startX = e.clientX
+  const startX = event.clientX
   const startW = $aside.offsetWidth
-  const move = ev => {
-    $aside.style.width = clamp(
-      startW + ev.clientX - startX, 0, window.innerWidth
-    ) + 'px'
+  function move(event) {
+    $aside.style.width =
+      clamp(startW + event.clientX - startX, 0, window.innerWidth) + 'px'
   }
-  const up = () => {
+  function up() {
     $doc.removeEventListener('pointermove', move)
     $doc.removeEventListener('pointerup', up)
     $body.style.userSelect = ''
   }
   $doc.addEventListener('pointermove', move)
   $doc.addEventListener('pointerup', up)
-})
+}
+
+/** Main *********************************************************************/
+
+$aside.addEventListener('pointermove', handlePointermove)
+$aside.addEventListener('pointerleave', handlePointerleave)
+$aside.addEventListener('pointerdown', handleMenuPointerdown)
 
 //EOF

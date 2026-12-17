@@ -1,4 +1,4 @@
-// -*- mode: js; js-indent-level: 2; -*-
+// -*- mode: js; js-indent-level: 2 -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 
 import { html, $pane } from './shared.js'
@@ -6,6 +6,10 @@ import htmlifyMarkdown from './htmlify-markdown.js'
 import localNotes from './localnotes.js'
 
 const MOUSE_DRAG_PX = 8                        // movement counted as a drag
+
+let caret, downX, downY
+
+/** Functions ****************************************************************/
 
 // Returns 12 char (URL-safe, unpadded) base64 string (with 72 bit randomness).
 // Character set is [a-zA-Z0-9_-] (= 6 bits per character).
@@ -75,15 +79,15 @@ function togglePaneMode($pane, offset) {
 }
 
 // On mousedown, 2nd click, store text cursor position (before word hiliting).
-let caret, downX, downY
-$pane.addEventListener('mousedown', e => {
-  downX = e.clientX
-  downY = e.clientY
-  caret = e.detail === 2                       // on mousedown 2nd click
-    ? e.target.selectionStart
+function handlePaneMousedown(event) {
+  downX = event.clientX
+  downY = event.clientY
+  caret = event.detail === 2                   // on mousedown 2nd click
+    ? event.target.selectionStart
     : null
-})
-$pane.addEventListener('dblclick', ({ target, clientX, clientY }) => {
+}
+
+function handlePaneDoubleClick({ target, clientX, clientY }) {
   // Ignore double-click-drag (e.g. extending the word selection).
   if (Math.hypot(clientX - downX, clientY - downY) > MOUSE_DRAG_PX) { return }
   const $pane = target.closest('[data-pane]')
@@ -99,6 +103,11 @@ $pane.addEventListener('dblclick', ({ target, clientX, clientY }) => {
       left: $pane.scrollLeft + anchorBox.left - clientX,
     })
   }
-})
+}
+
+/** Main *********************************************************************/
+
+$pane.addEventListener('mousedown', handlePaneMousedown)
+$pane.addEventListener('dblclick', handlePaneDoubleClick)
 
 //EOF

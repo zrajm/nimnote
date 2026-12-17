@@ -1,4 +1,4 @@
-// -*- mode: js; js-indent-level: 2; -*-
+// -*- mode: js; js-indent-level: 2 -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 
 import { html, showError, $body, $doc, $nav, $pane } from './shared.js'
@@ -9,6 +9,8 @@ import './new-note.js'
 import { loadPane } from './panes.js'
 import localNotes from './localnotes.js'
 import remoteNotes, { SyncError } from './remotenotes.js'
+
+/** Functions ****************************************************************/
 
 function dateStr(epochMs) {
   if (epochMs == null) { return null }
@@ -173,6 +175,7 @@ function syncAllNotes() {
     .finally(() => fireEvent('end'))
 }
 
+// Load a note into the active pane.
 function handleNoteMenuClick(event) {
   const { button: nonLeft, metaKey, ctrlKey, shiftKey, altKey } = event
   if (nonLeft || metaKey || ctrlKey || shiftKey || altKey) { return }

@@ -1,7 +1,9 @@
-// -*- mode: js; js-indent-level: 2; -*-
+// -*- mode: js; js-indent-level: 2 -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
-
-// IndexedDB local cache of notes. A note is an object with the structure:
+//
+// Class for handling storing of notes locally. Uses IndexedDB.
+//
+// A note is an object with the structure:
 //
 // {
 //   id: ...,            // 12 char URL-safe base64 random string
@@ -15,6 +17,8 @@
 const DB_NAME  = 'nimnote'
 const STORE    = 'notes'
 const ID_REGEX = /^[a-zA-Z0-9_-]{12}$/
+
+/** Class ********************************************************************/
 
 export default class localNotes {
   static #dbPromise = null

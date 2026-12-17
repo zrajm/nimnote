@@ -1,8 +1,10 @@
-// -*- mode: js; js-indent-level: 2; -*-
+// -*- mode: js; js-indent-level: 2 -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 
 const API_URL = 'api/notes'
 const FETCH_TIMEOUT_MS = 15_000                // 15 seconds
+
+/** Error Class **************************************************************/
 
 // `message` is a string, or an object from parsed Nimnote API response
 // (`message` from this object is used, or if missing then `status` and
@@ -31,6 +33,8 @@ export class SyncError extends Error {
     Object.assign(this, { status, body, noteId, url })
   }
 }
+
+/** Functions ****************************************************************/
 
 // Object to query string:
 // { q: "hello world", page: 2, skip: undefined } -> ?q=hello%20world&page=2
@@ -89,6 +93,8 @@ function mustHave(obj) {
   }
   return obj
 }
+
+/** Main Object **************************************************************/
 
 export default {
   create: async note  => request('POST',   mustHave({ id: note?.id }), note),

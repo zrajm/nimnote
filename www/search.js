@@ -1,4 +1,4 @@
-// -*- mode: js; js-indent-level: 2; -*-
+// -*- mode: js; js-indent-level: 2 -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 //
 // Insert search field into the note menu. On search, hide non-matching menu
@@ -7,12 +7,14 @@
 import { $nav, css, html } from './shared.js'
 import localNotes from './localnotes.js'
 
-const [$input] = html(
-  `<input type=search enterkeyhint=search placeholder="Search…">`)
-$nav.prepend($input)
+const [$input] =
+  html(`<input type=search enterkeyhint=search placeholder="Search…">`)
+
+const ctx = document.createElement('canvas').getContext('2d')
+
+/** Functions ****************************************************************/
 
 // Hide search icon when text gets long enough to run over it.
-const ctx = document.createElement('canvas').getContext('2d')
 function update() {
   const s = getComputedStyle($input)
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
@@ -30,6 +32,10 @@ async function search() {
     $item.hidden = itemId && !matchingIds.has(itemId)
   }
 }
+
+/** Main *********************************************************************/
+
+$nav.prepend($input)
 
 new ResizeObserver(update).observe($input)
 $input.addEventListener('change', search)
