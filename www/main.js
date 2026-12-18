@@ -195,8 +195,6 @@ function loadFirstMenuItem() {
 /** Main *********************************************************************/
 
 $nav.addEventListener('click', handleNoteMenuClick)
-$doc.addEventListener('sync:start', () => $body.classList.add('syncing'))
-$doc.addEventListener('sync:end',   () => $body.classList.remove('syncing'))
 $doc.addEventListener('sync:error', e  => handleErrors(e.detail))
 
 localNotes.onChange(note => updateNoteMenuItem(note))
