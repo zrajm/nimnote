@@ -1,7 +1,20 @@
 // -*- mode: js; js-indent-level: 2 -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
+//
+// Functions for handling an individual note pane. A pane is either in 'edit'
+// or 'view' mode (in which the user either edits, or views the rendered
+// markdown). Only one view is shown at a time. The subpanes are focusable, but
+// the outer pane element is not. The last focused pane is '.active'.
+//
+// In the DOM each pane consists of a '[data-pane]' wrapping element, and
+// subpane element for each mode ('.edit' and '.view').
+//
+//  <article data-pane="edit" tabindex="-1" data-id="..." class="active">
+//    <textarea class="edit">...</textarea>
+//    <div class="view" tabindex="0">...</div>
+//  </article>
 
-import { html, $pane } from './shared.js'
+import { html, $main } from './shared.js'
 import htmlifyMarkdown from './htmlify-markdown.js'
 import localNotes from './localnotes.js'
 
@@ -52,6 +65,10 @@ export async function loadPane($pane, noteId) {
   if (!note) { return }
   $pane.replaceChildren(editSubpane(note.text), viewSubpane(note.text))
   $pane.dataset.id = note.id
+  const $subpane = $pane.querySelector(`.${$pane.dataset.pane}`)
+  $subpane?.focus()
+  if ($subpane.matches('textarea')) { $subpane.setSelectionRange(0, 0) }
+  $subpane.scrollTop = 0
 }
 
 // Clear pane, creating new note. (Saves current note first.)
@@ -62,20 +79,22 @@ export async function clearPane($pane) {
   return loadPane($pane, note.id)
 }
 
-// Toggle pane edit/view mode. If offset is given, then scroll that position in
-// the text into view when transitioning edit -> view. (Other direction is not
-// implemented.)
+// Toggle pane edit/view mode. If offset is given, then scroll to that position
+// in the text into view when transitioning edit -> view. (Other direction is
+// not implemented.) Returns the currently shown subpane (useful for focusing).
 function togglePaneMode($pane, offset) {
-  const editMode = $pane.dataset.pane !== 'edit'// change edit mode
+  const toEdit   = $pane.dataset.pane !== 'edit'// switch pane mode
+  const paneMode = toEdit ? 'edit' : 'view'
   const noteText = $pane.querySelector('& > textarea')?.value
   const $view    = $pane.querySelector('& > .view')
-  $pane.dataset.pane = editMode ? 'edit' : 'view'
-  $view.replaceChildren(...(
-    editMode
-      ? []                                     // edit mode: save some RAM
-      : htmlifyMarkdown(noteText, offset)      // view mode: update view
+  $pane.dataset.pane = paneMode
+  $view.replaceChildren(...(                   // view subpane
+    toEdit
+      ? []                                     //   -> edit mode: clear it
+      : htmlifyMarkdown(noteText, offset)      //   -> view mode: update it
   ))
-  return $view
+  const $subpane = $pane.querySelector(`.${paneMode}`)
+  return $subpane                              // current subpane
 }
 
 // On mousedown, 2nd click, store text cursor position (before word hiliting).
@@ -90,12 +109,15 @@ function handlePaneMousedown(event) {
 function handlePaneDoubleClick({ target, clientX, clientY }) {
   // Ignore double-click-drag (e.g. extending the word selection).
   if (Math.hypot(clientX - downX, clientY - downY) > MOUSE_DRAG_PX) { return }
-  const $pane = target.closest('[data-pane]')
-  const $view = togglePaneMode($pane, caret)
+  const $pane    = target.closest('[data-pane]')
+  const $subpane = togglePaneMode($pane, caret)
+  $subpane.focus({ preventScroll: true })
+
+  if ($pane.dataset.pane === 'edit') { return }
 
   // Jump to the position user clicked on in Markdown.
   if (caret != null) {
-    const $anchor   = $view.querySelector('[caret]')
+    const $anchor = $subpane.querySelector('[caret]')
     if (!$anchor) { return }
     const anchorBox = $anchor.getBoundingClientRect()
     $pane.scrollTo({
@@ -107,7 +129,7 @@ function handlePaneDoubleClick({ target, clientX, clientY }) {
 
 /** Main *********************************************************************/
 
-$pane.addEventListener('mousedown', handlePaneMousedown)
-$pane.addEventListener('dblclick', handlePaneDoubleClick)
+$main.addEventListener('mousedown', handlePaneMousedown)
+$main.addEventListener('dblclick', handlePaneDoubleClick)
 
 //EOF

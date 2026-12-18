@@ -1,0 +1,271 @@
+// -*- mode: js; js-indent-level: 2 -*-
+// Copyright (c) 2026 by zrajm. License: GPLv2.
+//
+// Multi-pane handling (optional module). This handles creation/deletion and
+// dragging of multiple panes. If this module is not imported, everything
+// should work just fine, except that you'll only get a single note pane.
+//
+// A new pane is created by dragging a menu item outside the menu. Panes can be
+// moved around by shift-dragging. Shift-dragging a pane onto the note menu
+// removes the pane.
+//
+// One pane is always active (when loading/creating a note, they show up in the
+// active pane). Optionally the active pane may also be focused (but another
+// element, such as the search field, may be focused instead). When a pane is
+// focused, it also becomes the active pane. The active pane has a light gray
+// border, unless it is also focused in which case it has an accent colored
+// border.
+
+import { css, html, $doc, $main, $nav } from './shared.js'
+import { loadPane } from './panes.js'
+
+const MIME = 'text/x-note-id'
+let $moving = null                             // pane currently being dragged
+let target = null                              // drag target: { $pane, side }
+let $focused = null                            // element focused before drag
+const [$hint] = html('<div class="drop-hint" hidden>') // drag hint
+export let $activePane = $main.querySelector('[data-pane]')
+
+/** Functions ****************************************************************/
+
+function hideHint() {
+  $hint.hidden = true
+  target = null
+}
+
+function showHint(rect, side) {
+  Object.assign($hint.style, {
+    left  : rect.left   + 'px',
+    top   : rect.top    + 'px',
+    width : rect.width  + 'px',
+    height: rect.height + 'px',
+  })
+  $hint.dataset.side = side || ''
+  $hint.hidden = false
+}
+
+function distance(r, x, y) {
+  return Math.hypot(
+    Math.max(r.left - x, 0, x - r.right),
+    Math.max(r.top  - y, 0, y - r.bottom))
+}
+
+function nearestPane(x, y) {
+  let $best = null, bd = Infinity
+  for (const $pane of $main.querySelectorAll('[data-pane]:not(.dragging)')) {
+    const d = distance($pane.getBoundingClientRect(), x, y)
+    if (d < bd) {
+      bd = d
+      $best = $pane
+    }
+  }
+  return $best
+}
+
+function sideOf(r, x, y) {
+  const fx = Math.min(Math.max((x - r.left) / r.width,  0), 1)
+  const fy = Math.min(Math.max((y - r.top)  / r.height, 0), 1)
+  const dx = Math.min(fx, 1 - fx)
+  const dy = Math.min(fy, 1 - fy)
+  return dx < dy ? (fx < .5 ? 'left' : 'right') : (fy < .5 ? 'top' : 'bottom')
+}
+
+function makeColumn($el) {
+  const [$column] = html('<div class="col">')
+  $column.append($el)
+  return $column
+}
+
+function wrapWithColumn($el) {
+  if ($el.parentElement.classList.contains('col')) { return }
+  const [$column] = html('<div class="col">')
+  $el.replaceWith($column)
+  $column.append($el)
+}
+
+// True if the pane that the element $el is in, can be removed (by dropping it
+// on the menu). The last pane is not removable.
+function isRemovable($el) {
+  return $moving && $el.closest?.('aside') &&
+    $main.querySelectorAll('[data-pane]').length > 1
+}
+
+// Register note elements in menu as draggable.
+function makeNoteMenuItemsDraggable() {
+  $nav
+    .querySelectorAll('a[data-id]:not([draggable])')
+    .forEach($link => { $link.draggable = true })
+}
+
+// Remember the currently focused element (to refocus after dragging).
+function handleMousedown() {
+  $focused = document.activeElement
+  $focused.classList.add('focus')
+}
+
+// Update $activePane when a pane is focused.
+function handlePaneFocus(event) {
+  const $pane = event.target.closest?.('[data-pane]')
+  if (!$pane) { return }
+  if ($activePane) { $activePane.classList.remove('active') }
+  $pane.classList.add('active')
+  $activePane = $pane
+}
+
+// Initialize menu item dragging.
+function handleMenuItemDragstart(event) {
+  const $item = event.target.closest?.('a[data-id]')
+  if (!$item) { return }
+  $moving = null
+  event.dataTransfer.setData(MIME, $item.dataset.id)
+  event.dataTransfer.effectAllowed = 'copy'
+}
+
+// Set make pane draggable if shift is pressed, undraggable otherwise.
+function handlePaneMousedown(event) {
+  const $pane = event.target.closest?.('[data-pane]')
+  if ($pane) { $pane.draggable = event.shiftKey }
+}
+
+// Initialize pane dragging.
+function handlePaneDragstart(event) {
+  const $pane = event.target.closest?.('[data-pane]')
+  if (!$pane || !$pane.draggable) { return }
+  $moving = $pane
+  event.dataTransfer.setData(MIME, $pane.dataset.id)
+  event.dataTransfer.effectAllowed = 'move'
+  setTimeout(() => $pane.classList.add('dragging'))
+}
+
+// Document-level: Works anywhere over <main>, even gaps and textareas.
+function handleDragover(event) {
+  if (!event.dataTransfer.types.includes(MIME)) { return }
+  if (isRemovable(event.target)) {
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'move'
+    return hideHint()
+  }
+  const mainRect = $main.getBoundingClientRect()
+  if (event.clientX < mainRect.left || event.clientX > mainRect.right ||
+      event.clientY < mainRect.top  || event.clientY > mainRect.bottom) {
+    return hideHint()
+  }
+  const $pane = nearestPane(event.clientX, event.clientY)
+  if (!$pane) {                                // empty main
+    event.preventDefault()
+    showHint(mainRect, '')
+    target = { $pane: null, side: null }
+    return
+  }
+  if ($pane === $moving) { return hideHint() } // can't drop on itself
+
+  event.preventDefault()
+  event.dataTransfer.dropEffect = $moving ? 'move' : 'copy'
+  const paneRect = $pane.getBoundingClientRect()
+  const side = sideOf(paneRect, event.clientX, event.clientY)
+
+  // left/right: highlight whole column; top/bottom: just the pane
+  showHint(side === 'left' || side === 'right'
+    ? $pane.parentElement.getBoundingClientRect() : paneRect, side)
+  target = { $pane, side }
+}
+
+function handleDragleave(event) {
+  if (!event.relatedTarget) { hideHint() }
+}
+
+function handleDragend() {
+  hideHint()
+  if ($moving) {
+    $moving.draggable = false
+    $moving.classList.remove('dragging')
+  }
+  $moving = null
+  $focused?.classList.remove('focus')
+  $focused?.focus({ preventScroll: true })
+  $focused = null
+}
+
+function handleDrop(event) {
+  if (isRemovable(event.target)) {
+    event.preventDefault()
+    hideHint()
+    const $col = $moving.parentElement
+    $moving.remove()
+    if (!$col.children.length) { $col.remove() }
+    $moving = null
+    return
+  }
+  if (!target) { return hideHint() }
+  event.preventDefault()
+  const { $pane, side } = target
+  const id = event.dataTransfer.getData(MIME)
+  hideHint()
+
+  let $el = $moving, $oldCol = null
+  if ($el) {
+    $oldCol = $el.parentElement
+    $el.draggable = false
+    $el.classList.remove('dragging')
+  } else {
+    if (!id) { return }
+    ;[$el] = html('<article data-pane="edit" tabindex="-1">')
+    loadPane($el, id)
+  }
+  if (!$pane) {
+    $main.append(makeColumn($el))
+  } else if (side === 'left' || side === 'right') {
+    $pane.parentElement[side === 'left' ? 'before' : 'after'](makeColumn($el))
+  } else {
+    $pane[side === 'top' ? 'before' : 'after']($el)
+  }
+  if ($oldCol && !$oldCol.children.length) { $oldCol.remove() }
+  $moving = null
+  if (!$oldCol) {  // new pane from menu: let your note-loading code fill it
+    document.dispatchEvent(
+      new CustomEvent('pane:open', { detail: { pane: $el, id } }))
+  }
+}
+
+/** Main *********************************************************************/
+
+$main.append($hint)
+
+// Make sure there's at least one pane.
+if (!$activePane) {
+  [$activePane] = html('<article data-pane="edit" tabindex="-1">')
+  $main.append($activePane)
+}
+$activePane.classList.add('active')
+$main.querySelectorAll('& > [data-pane]').forEach(wrapWithColumn)
+
+makeNoteMenuItemsDraggable()
+new MutationObserver(makeNoteMenuItemsDraggable)
+  .observe($nav, { childList: true })
+
+$nav.addEventListener('dragstart', handleMenuItemDragstart)
+$main.addEventListener('focusin', handlePaneFocus)
+$main.addEventListener('mousedown', handlePaneMousedown, true)
+$main.addEventListener('dragstart', handlePaneDragstart)
+document.addEventListener('dragover', handleDragover)
+document.addEventListener('dragleave', handleDragleave)
+document.addEventListener('dragend', handleDragend)
+document.addEventListener('drop', handleDrop)
+document.addEventListener('mousedown', handleMousedown, true)
+
+css(`
+main { display: flex; flex-direction: row; gap: 1px; background: #8882 }
+main > .col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px }
+main > .col > [data-pane] { flex: 1 1 0; min-height: 0; overflow: auto }
+.dragging { display: none }
+main > .col:not(:has(> [data-pane]:not(.dragging))) { display: none }
+.drop-hint {
+  position: fixed; z-index: 99; pointer-events: none; box-sizing: border-box;
+  border: 0 solid var(--accent);
+  &[data-side=left]   { border-left-width:   8px }
+  &[data-side=right]  { border-right-width:  8px }
+  &[data-side=top]    { border-top-width:    8px }
+  &[data-side=bottom] { border-bottom-width: 8px }
+}`)
+
+//EOF

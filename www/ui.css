@@ -6,12 +6,23 @@ html { box-sizing: border-box; }
 
 html {
   color-scheme: light dark;
-  --accent: #47e;
-  --accent-hover: #58f;
+  --accent: #47e;     --accent-hover: #58f;
+  --secondary: #aaa;
   --on-accent: #000;
+  --background: #fff;
+  --foreground: #111;
+  --link: #06c;
+}
+@media (prefers-color-scheme: dark) {
+  html {
+    --secondary: #666;
+    --background: #111;
+    --foreground: #eee;
+    --link: #6cf;
+  }
 }
 body {
-  background: #fff; color: #111;
+  background: var(--background); color: var(--foreground);
   margin: 0; font: 16px/1.4 system-ui, sans-serif;
   display: flex;
   height: 100vh;
@@ -22,17 +33,8 @@ body {
 /* Remove "Found a sectioned h1 element [...]" warning */
 h1 { font-size: 2em; margin-block: 0.67em; }
 
-a {
-  color: #06c;
-}
-a, button {
-  cursor: pointer;
-}
-
-@media (prefers-color-scheme: dark) {
-  body { background: #111; color: #eee; }
-  a { color: #6cf; }
-}
+a { color: var(--link) }
+a, button { cursor: pointer }
 
 nav { overflow-y: scroll; max-height: 100vh; }
 aside {
@@ -55,9 +57,9 @@ aside {
 }
 
 input, [data-pane] {
-  &:focus-within {
-    outline: 1px solid var(--accent); outline-offset: -1px;
-  }
+  outline: 1px solid #0000; outline-offset: -1px;
+  &.active { outline-color: var(--secondary) }
+  &:focus-within, &.focus { outline-color: var(--accent) }
 }
 
 main {
@@ -66,27 +68,26 @@ main {
 }
 
 [data-pane] {
-  height: 100%;
-  padding: .25rem .5rem;
-  overflow: auto;
+  height: 100vh;
+  overflow: hidden;
   font-family: serif;
+  background: var(--background);
+  .view, .edit {
+    display: block;
+    width: 100%; height: 100%;
+    padding: .25rem .5rem; margin: 0;
+    border: 0; outline: 0;
+  }
   textarea {
     white-space: pre;
     font-family: Consolas, "Lucida Console", "Courier New", monospace;
+    resize: none;
+    font-size: inherit;
+    background: none;
   }
   &[data-pane="view"] > .edit,
   &[data-pane="edit"] > .view { display: none }
-}
-
-textarea {
-  height: 100%;
-  width: 100%;
-  resize: none;
-  background: 0;
-  border: 0;
-  font-size: inherit;
-  padding: .25em .5em;
-  outline: 0;
+  position: relative;
 }
 
 /*EOF*/

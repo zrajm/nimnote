@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [50/50] DONE
+* [63/63] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -170,17 +170,230 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    CLOSED: [2026-12-14 Mon 15:21]
 ** DONE Search icon should be a placeholder icon
    CLOSED: [2026-12-14 Mon 21:40]
+** DONE '#' at top of note should render correctly
+   CLOSED: [2026-12-15 Tue 19:56]
+   It actually does if one double clicks on the view a couple of times, it just
+   doesn't show up the first time. :(
 ** DONE Submit search on <input> losing focus
    CLOSED: [2026-12-16 Wed 05:01]
-* TODO Pane have a liittle bit of scroll in edit mode
-  Source should not be scrollable at all if it fits in one screen.
-* TODO Focus pane on load
-* TODO Focus pane when switching mode
+** DONE Add multi-pane functionality
+   CLOSED: [2026-12-16 Wed 14:06]
+   To make better use of a large screens, the window can be split into panes. A
+   pane displays one note (multiple pane can display same note).
+
+   *Use term 'pane':*
+
+   I like the word 'pane'. It's unambiguous (referring to subsection of a glass
+   window) and ties very neatly into the desktop window metaphor. This is also
+   what Tmux calls them. (Browser calls these 'frames'. Emacs confusingly calls
+   them 'windows', while GNU Screen under-specifies and calls them 'regions'.
+   Other software sometimes call them 'dockable panels' or 'dockable
+   palettes'---though these can also often float above is their own separate
+   windows, which panes cannot do in Nimnote.)
+
+   *Behavior:*
+
+   + Tab & shift-tab focuses next/previous pane.
+   + Focused pane is hilited with accent color frame.
+   + Active pane (if unfocused) is hilited with a light frame.
+   + Click note (in note menu): Load note into the current pane.
+   + Drag note (from note menu, without shift): Place new pane, and load note
+     into it. (Same note may be open in multiple views at the same time, note
+     item should not be removed from menu).
+   + FIXME: Hovering over pane border: Highlight pane border (indicating that
+     it can be moved/dragged, just like the border of note menu).
+   + FIXME: Drag pane border (of a pane, without shift): Move border (resizing
+     adjacent panes).
+
+   *Shift key behavior:*
+
+   + Shift+drag pane: Highlight all possible drop zones, with extra highlight
+     for where the pane will land when button is released. (Note menu should
+     also be considered a pane? -- How does it work when collapsed on small
+     screens?)
+
+   (This video demonstrates something similar with desktop windows:
+   https://youtu.be./Kd9AbKawwhg.)
+** DONE Load note when creating new pane
+   CLOSED: [2026-12-16 Wed 15:46]
+** DONE Pane mode toggle (edit/view) should work in all panes
+   CLOSED: [2026-12-16 Wed 20:52]
+   Not just the first one.---Obviously an event listener is needed on
+   `document.body` or something.
+** DONE Collapsed-border look
+   CLOSED: [2026-12-17 Thu 13:14]
+   Want one pixel border around each pane and menu item, that overlaps with
+   surrounding items. Like 'border-collapse: collapse' for tables.
+
+   For flexbox, use 'gap' and set different backgrounds of the flex items vs
+   flex container. This also does not give color to the area around the border
+   of the flex container, which is what is desired here.
+** DONE Multi-pane CSS should reside in multi-pane module
+   CLOSED: [2026-12-17 Thu 13:20]
+   There should be no styles for <main> in the main CSS, but `pane-multi.js`
+   module should deal with all of it itself.
+** DONE Global error handling
+   CLOSED: [2026-12-18 Fri 08:42]
+   Added a module `error-dialog.js` which grabs all throws and 'sync:error's.
+** DONE Focusing should focus only <textarea>, not wrapper
+   CLOSED: [2026-12-18 Fri 12:31]
+** DONE 'New note' button should create in current/active frame
+   CLOSED: [2026-12-18 Fri 12:31]
+** DONE Remove tiny bit of scroll of panes in edit mode
+   CLOSED: [2026-12-18 Fri 12:34]
+   Source should not be scrollable at all if it fits in one screen.
+
+   This was the result of textarea by default being 'inline-block', instead of
+   just 'block'. This adds an extra font ascender and making the element ever
+   so slightly taller.
+** DONE Focus pane on load
+   CLOSED: [2026-12-18 Fri 12:36]
+** DONE Focus pane when switching mode
+   CLOSED: [2026-12-18 Fri 22:12]
+* [0/7] Multi-pane
+** TODO Make panes resizable
+   Make panes resizable, just like the note menu. Also retain size when
+   dragging panes around?
+** TODO Drop zone marker should not flip back & forth
+   Currently the drop placement is shown using 'border', which means that
+   sliding back and forth over a drop placement (that isn't at the edge of
+   <main>) means that it moves a little. It shouldn't.
+
+   Can drops be indicated by simply inserting a small element into the flexbox
+   temporarily?
+** TODO Make discoverable for user
+   How make the following discoverable?
+
+   + Drag from menu to create
+   + Drag to menu to close
+   + Shift-drag to move
+
+   + When note is being dragged, show a 'close' icon on the note menu?
+     NOTE: AVOID using trashcan icon for closing a pane: It looks too much like
+     'delete note'. Instead use 'x'-like icon.
+
+   + Shift keypress (possibly after short timeout): Show tooltip in corner to
+     indicate to user panes can be shift-dragged to move them? (Using only
+     explanatory graphic?)
+** TODO Auto-update panes in view mode
+   When a note changes, redraw any view pane that's showing that note. (Also
+   relevant for other tabs.) How do this efficiently/lazily?
+** [0/2] Better separation of concern in pane modules
+   + Base module: Should be the only module to look inside the pane
+     element.---Do focusing, mode switching, loading/saving etc.
+   + Multi module: Should be optional, and should only be concerned with
+     creating/deleting and moving panes around. If it needs to focus, toggle
+     mode, etc, it should invoke pane-base functions.
+*** TODO Rename basic pane module
+    `pane-base.js`, maybe?
+*** TODO Multi-pane module should be optional
+    Currently, if the `pane-multi.js` import is removed, Nimnote stops working,
+    since the pane-dragging module inserts the panes into <main>. However,
+    without pane-dragging at least one pane is needed and $activePane needs to
+    be set. Fix this!
+** TODO Pane mode switching refactor
+   The logic for moving the cursor when switching pane mode, should all be
+   in the togglePaneMode() function.
+** TODO Dragging panes and note items outside Nimnote
+   + Dragging to a terminal window, should show link to the note.
+   + Dragging to tab row, should open it in a new tab.
+   Shift+dragging should close the dragged pane, and output it. Dragging a note
+   entry should just output.
+** TODO Alternative ways of closing a panes(?)
+   + Shift+drag: Drag outside window, onto browser address bar or tab row, or
+     onto note menu to close.
+   + Show 'x' close icon (at bottom of screen) while dragging, and close any
+     pane dragged there. (Revanced Youtube player does this while using
+     picture-in-picture viewing on Android.)---This is probably good on mobile
+     but tedious with a mouse.
+   + Show 'x' close button, in corner of each pane while shift is pressed.
+     Click a close button to close that pane.
+
+   NOTE: AVOID using trashcan icon (for closing pane): It reads too much like
+   'delete note'. Instead use 'x'-like icon for 'close pane'.
+* TODO Show errors in the note menu
+  Sync errors related to individual notes should show up as icons in the note
+  menu.
+
+  NOTE: This requires an individual event for when the syncing of a note
+  succeeds, so that 'sync:error' events can be cleared away when they are
+  resolved.
+* TODO Errors for loadPane() etc.
+  Current loadPane() dies silently, but this should be louder in the cases of
+  actual errors.
+
+  Current:
+  ----------------------------------------
+  if (noteId == null || noteId === $pane.dataset.id) { return }
+  ----------------------------------------
+
+  Should be:
+  ----------------------------------------
+  if ($pane == null) { throw Error('Pane is unset') }
+  if (noteId == null) { throw Error('noteId is unset') }
+  if (noteId === $pane.dataset.id) { return }   // already loaded
+  ----------------------------------------
+
+  This also means we would drop some pre-call error handling before calling
+  loadPane(). (For example main.js checks to see if $activePane is empty before
+  invoking loadPane(), this would be unnecessary here.
+* TODO Tab in search should go to last active pane?
+  That is, go to `$currentPane`.
+* TODO Which note to load initially is broken
+  Currently the first loaded note will be shown (unless its a deleted note, in
+  which case no note is show). Should instead use `?id={ID}` to determine
+  which note to load (which, after having loaded all notes, should default to
+  the topmost note if `id` query parameter is unset).
+* TODO Individual note link URLs
+  :PROPERTIES:
+  :CUSTOM_ID: DAoDT8QzKL2I
+  :END:
+  One should be able to link to an individual note. This should load Nimnote
+  with the specified note loaded. When focusing a pane, the current note's link
+  should be displayed in the URL bar of the browser.
+
+  Clicking on links inside a markdown document should work for internal
+  navigation (hash links) and links to other notes. (Shift+click to open in a
+  new pane?) Links elsewhere should open in new tab/window.
+
+  Back/forward should work as expected when looking at rendered markdown. But
+  how exactly when in edit mode?
+
+  + Navigation API (implemented in January 2026 in Firefox, but older in
+    Chrome) can be used to control what happens if user type stuff into the URL
+    bar.
+  + History API (pushState() etc) is more limited, but more widely supported.
+
+  Use: https://SERVER/nimnote/?id=NOTE
+* TODO Keyboard navigation mode
+  Escape should go into a keyboard navigation mode.
+
+  In this mode an ADDITIONAL focus indicator should show up. (On top of the
+  already existing focused, and active states.)
+
+  Arrow keys, tab/shift+tab can be used to move the keyboard indicator between
+  panes, search field and menu items.
+
+  Pressing enter/space should focus the selected pane/search field, or activate
+  a menu item (loading that into the active pane, and selecting the pane, as
+  usual).
 * TODO Keyboard shortcuts
-  <qualifier>+N = new note
+  These should work all modes (view mode, edit mode and keyboard navigation
+  mode).
+
+  Arrow Up/Down to navigate menu (when selected)
+  <?> -- when nothing is selected; show key overlay
+  <qualifier>+N = new note -- interferes with 'new tab'
   <qualifier>+F = search
   <qualifier>+<?> = delete note
   <qualifier>+<?> = switch edit/view mode
+* TODO Textarea keyboard bindings
+  + Defocus: Escape. Go to keyboard navigation mode, with a special keyboard
+    focus marker. And arrow keys + space & enter can be used to select a new
+    pane/element/menu item.
+  + Literal tab: Allow entering a literal tab into a textarea if tab is pressed
+    in combination with any qualifier (except space). (On my machine,
+    Ctrl+Alt+Tab is one of few combos not bound to anything.)
 * TODO Font & button size
   Font should scale with screen in a sensible manner. What exactly does that
   mean though?
@@ -227,9 +440,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 
   Deleting should push a tombstone instead (and server should verify the
   `synced` property, just like for updates).
-* TODO Global error handling
-  Main function should be wrapped in `try … catch` that displays dialog on
-  all errors.
 * TODO Continuous sync (while online)
 * TODO Simple, complete sync
 ** TODO Progressive syncing
@@ -423,12 +633,22 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   (See [[./concepts/encryption.md]].)
 * TODO Chunked encryption
   (See [[./concepts/encryption.md::Chunked Encryption]].)
-* [0/17] Frontend
-** TODO Which note to load initially is broken
-   Currently the first loaded note will be shown (unless its a deleted note, in
-   which case no note is show). Should instead use `?id={ID}` to determine
-   which note to load (which, after having loaded all notes, should default to
-   the topmost note if `id` query parameter is unset).
+* [0/16] Frontend
+** TODO Browser/back forward(?)
+   See also: [[#DAoDT8QzKL2I]]
+
+   + How should browser back/forward work here? Should they navigate just the
+     current pane? (Going back/forward between loaded notes?) Or the entire
+     window? (Switching between different pane layouts?) Or a combination of
+     those? (That sounds confusing.)
+
+   POSSIBLE SOLUTION: Think of panes as something temporary. Browser address
+   bar reflects the current pane (loading new note or changing pane updates
+   it).---If this is true, what happens if user presses enter in the address
+   bar? Does that wipe all frames, loading only that note? (BAD: Since browser
+   back button will undo this.) Or does it load the specified note into the
+   current frame? (Better, user can still start from just one pane by loading a
+   note address in a new browser tab.)
 ** TODO Only save/create/delete locally (without pushing to server)
    But, after doing so, trigger syncing.
 ** TODO Periodic sync
@@ -436,11 +656,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 ** TODO Add note menu: "Delete note", "About" & link to API docs(?)
 ** TODO Create new app icon
    A glass of milk? Something related to milk and notes/note taking?
-** TODO URL should reflect currently loaded note
-   This should work to link to a specific note, a specific '#' anchor. Should
-   use history.pushState() et al. to update the URL. Reloading should bring
-   user back to same place.
-   https://<server>/nimnote/?id=3mUkJ5b-vQT#3-cut-list
 ** TODO Separate (isolated) CSS for edit view
 ** TODO Show second line of note in menu
    Be able to show highlighted line/snippet if search is active.
@@ -450,9 +665,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 
    When app starts, the notes should only be downloaded if they have a newer
    datestamp in the index, otherwise just retain version in localStorage.
-** TODO '#' at top of note should render correctly
-   It actually does if one double clicks on the view a couple of times, it just
-   doesn't show up the first time. :(
 ** TODO Improve switch from Markdown to HTML
    Currently a '\b' (backspace character) is inserted where the cursor is
    before running it through Markdown. Then, after Markdown processing, that is
@@ -492,85 +704,20 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    up). The Deepseek chat GUI (chat.deepseek.com) does this vertically in its
    sidebar menu, while Claude (claude.ai) does it horizontally in their
    sidebar.
-** TODO Panes / dockable panels (edit multiple notes & dragging)
-   To make better use of a large screens, the window can be split into panes. A
-   pane displays one note (multiple pane can display same note). Possibly the
-   note menu is a pane too.
+** TODO Draggable note menu(?)
+   Allow the note menu to move on shift drag? Should it work as a full-fledged
+   pane? (If so, we can no longer use it as the spot to drop panes on to remove
+   them.)
 
-   *Use term 'pane':*
+   Or maybe one should only be able to move the menu between the left and right
+   side of the window?
 
-   I like the word 'pane'. It's unambiguous (referring to subsection of a glass
-   window) and ties very neatly into the desktop window metaphor. This is also
-   what Tmux calls them. (Browser calls these 'frames'. Emacs confusingly calls
-   them 'windows', while GNU Screen under-specifies and calls them 'regions'.
-   Other software sometimes call them 'dockable panels' or 'dockable
-   palettes'---though these can also often float above is their own separate
-   windows, which panes cannot do in Nimnote.)
-
-   *Behavior:*
-
-   + Tab & shift-tab focuses next/previous pane. (If pressed with any
-     additional qualifier, enter literal tab into note. On my machine,
-     Ctrl+Alt+Tab is one of few combos not bound to anything.)
-   + Current pane is highlighted, discreetly but distinctly. (Using a thin
-     white outline, maybe? --- Using the accent color is probably too
-     attention-grabby?)
-   + Click note (in note menu): Load note into the current pane.
-   + Drag note (from note menu, without shift): Place new pane, and load note
-     into it. (Same note may be open in multiple views at the same time, note
-     item should not be removed from menu).
-   + Drag pane border (of a pane, without shift): Move border (resizing
-     adjacent panes).
-   + Hovering over pane border: Highlight pane border (indicating that it can
-     be moved/dragged, just like the border of note menu).
-
-   *Shift key behavior:*
-
-   + Shift keypress (possibly after short timeout): Show tooltip in corner to
-     indicate to user panes can be shift-dragged to move them. (Using only
-     explanatory graphic?)
-   + Shift-drag pane: Highlight all possible drop zones, with extra highlight
-     for where the pane will land when button is released. (Note menu should
-     also be considered a pane? -- How does it work when collapsed on small
-     screens?)
-
-   (This video demonstrates something similar with desktop windows:
-   https://youtu.be./Kd9AbKawwhg.)
-
-   *How close panes?*
-
-   + Shift-drag: Drag outside window, onto browser address bar or tab row, or
-     onto note menu to close.
-   + Show 'x' close icon (at bottom of screen) while dragging, and close any
-     pane dragged there. (Revanced Youtube player does this while using
-     picture-in-picture viewing on Android.)---This is probably good on mobile
-     but tedious with a mouse.
-   + Show 'x' close button, in corner of each pane while shift is pressed.
-     Click a close button to close that pane.
-
-   NOTE: AVOID using trashcan icon (for closing pane): It looks too much like
-   'delete note'. Instead use 'x'-like icon for 'close pane'.
-
-   *Questions*
-
-   + How should browser back/forward work here? Should they navigate the just
-     the current pane? (Going back/forward between loaded notes?) Or the entire
-     window? (Switching between different pane layouts?) Or a combination of
-     those? (That sounds confusing.)
-
-   + Nimnote URL? Using https://SERVER/nimnote/?id=NOTE is convenient for a
-     single note. But how about when there are multiple panes? Should pane
-     layout info be stored in the URL?
-
-   POSSIBLE SOLUTION: Think of panes as something temporary. Browser address
-   bar reflects the current pane (loading new note or changing pane updates
-   it).---If this is true, what happens if user presses enter in the address
-   bar? Does that wipe all frames, loading only that note? (BAD: Since browser
-   back button will undo this.) Or does it load the specified note into the
-   current frame? (Better, user can still start from just one pane by loading a
-   note address in a new browser tab.)
+   Should search bar be separately draggable? For example, maybe one user would
+   like to have it at the top of the screen?
 ** TODO Incrementally save edits to server                          :DISTANT:
 ** TODO Highlight found words in menu
+** TODO QR code to share note with phone?
+   Turn note into QR, which can be scanned and then copied & pasted.
 * [0/5] General (or spanning both back- and frontend)
 ** TODO Include a `data/test` directory in the repo
    This should contain the test notes, and a script for updating the stat.

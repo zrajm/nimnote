@@ -5,6 +5,7 @@ export const $doc = document
 export const $nav = document.querySelector('nav')
 export const $win = window
 export const $body = document.body
+export const $main = document.querySelector('main')
 export const $pane = document.querySelector('[data-pane]')
 export const $aside = document.querySelector('aside')
 

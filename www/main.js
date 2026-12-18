@@ -2,12 +2,13 @@
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 
 import './error-dialog.js'
-import { html, $body, $doc, $nav, $pane } from './shared.js'
+import { html, $doc, $nav } from './shared.js'
 import './resize-menu.js'
 import './search.js'
 import './sync-spinner.js'
 import './new-note.js'
 import { loadPane } from './panes.js'
+import { $activePane } from './pane-multi.js'
 import localNotes from './localnotes.js'
 import remoteNotes, { SyncError } from './remotenotes.js'
 
@@ -165,16 +166,17 @@ function handleNoteMenuClick(event) {
   const { button: nonLeft, metaKey, ctrlKey, shiftKey, altKey } = event
   if (nonLeft || metaKey || ctrlKey || shiftKey || altKey) { return }
   event.preventDefault()
+  if (!$activePane) { return }
   const noteId = event.target.closest('a[data-id]')?.dataset?.id
-  loadPane($pane, noteId)
+  loadPane($activePane, noteId)
 }
 
 // If no note is loaded, load first menu item into note pane.
 function loadFirstMenuItem() {
-  if ($pane.dataset.id) { return }             // pane already has a note
+  if ($activePane.dataset.id) { return }       // pane already has a note
   const $firstMenuItem = $nav.querySelector('[data-id]')
   const noteId = $firstMenuItem?.dataset.id
-  loadPane($pane, noteId)
+  loadPane($activePane, noteId)
 }
 
 /** Main *********************************************************************/
