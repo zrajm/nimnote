@@ -1,7 +1,8 @@
 // -*- mode: js; js-indent-level: 2 -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 
-import { html, showError, $body, $doc, $nav, $pane } from './shared.js'
+import './error-dialog.js'
+import { html, $body, $doc, $nav, $pane } from './shared.js'
 import './resize-menu.js'
 import './search.js'
 import './sync-spinner.js'
@@ -25,22 +26,6 @@ function dateStr(epochMs) {
   return `${x.year}-${x.month}-${x.day} `
     + `${x.hour}:${x.minute}:${x.second} `
     + x.timeZoneName.replace(/^GMT(.*)$/, (_, x) => x || '+00:00')
-}
-
-function handleErrors(err) {
-  let message = err.message
-  const cause = err?.cause
-  if (err?.noteId ?? cause?.noteId) {
-    message += ` (when syncing note with ID '${err?.noteId ?? cause?.noteId}')`
-  }
-  if (cause) {
-    const from = cause?.url ? ` from ${new URL(cause.url, location)}` : ''
-    message += cause instanceof SyncError
-      ? `\n(Received '${cause.message}'${from})`
-      : `\n(Got error '${cause.message}')`
-  }
-  showError(message)
-  console.error(err)                           // also dump to console
 }
 
 // Fetch the heading from a Markdown document.
@@ -128,8 +113,8 @@ async function populateNoteMenu() {
       await localNotes.list(),
       id => localNotes.get(id).then(updateNoteMenuItem),
     ))
-  } catch (e) {
-    showError(`Client error: Can't show menu: ${e}`)
+  } catch (cause) {
+    throw Error("Client error: Can't show menu", { cause })
   }
 }
 
@@ -195,7 +180,6 @@ function loadFirstMenuItem() {
 /** Main *********************************************************************/
 
 $nav.addEventListener('click', handleNoteMenuClick)
-$doc.addEventListener('sync:error', e  => handleErrors(e.detail))
 
 localNotes.onChange(note => updateNoteMenuItem(note))
 populateNoteMenu().finally(loadFirstMenuItem)

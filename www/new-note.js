@@ -3,7 +3,7 @@
 //
 // Add plus button in bottom right corner for creating a note.
 
-import { $body, $pane, css, html, showError } from './shared.js'
+import { $body, $pane, css, html } from './shared.js'
 import { clearPane } from './panes.js'
 
 const [$button] = html(                        // floating action button
@@ -19,8 +19,8 @@ async function handleButtonClick() {
     requestAnimationFrame(() => {              // focus after layout/paint
       $pane.querySelector('& > textarea')?.focus()
     })
-  } catch (e) {
-    showError(`Can't create note: ${e.message}`)
+  } catch (cause) {
+    throw Error("Can't create note", { cause })
   }
 }
 
