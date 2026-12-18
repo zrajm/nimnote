@@ -65,20 +65,6 @@ main {
   overflow: auto;
 }
 
-aside {
-  position: relative;
-  &:after {
-    content: '';
-    position: absolute;
-    top: 0;
-    right: -4px;
-    width: 4px;
-    height: 100%;
-    cursor: ew-resize;
-  }
-  &.hover:after { opacity: 0.8; background: var(--accent) }
-}
-
 [data-pane] {
   height: 100%;
   padding: .25rem .5rem;
