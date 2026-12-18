@@ -4,8 +4,8 @@
 // Add plus button in bottom right corner for creating a note.
 
 import { $body, $pane, css, html } from './shared.js'
+import { clearPane   } from './pane-base.js'
 import { $activePane } from './pane-multi.js'
-import { clearPane } from './panes.js'
 
 const [$button] = html(                        // floating action button
 `<button class="fab" aria-label="Create new">

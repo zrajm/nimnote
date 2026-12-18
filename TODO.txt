@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [63/63] DONE
+* [64/64] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -250,6 +250,9 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    CLOSED: [2026-12-18 Fri 12:36]
 ** DONE Focus pane when switching mode
    CLOSED: [2026-12-18 Fri 22:12]
+** DONE Rename basic pane module
+   CLOSED: [2026-12-19 Sat 00:44]
+   `pane-base.js`, maybe?
 * [0/7] Multi-pane
 ** TODO Make panes resizable
    Make panes resizable, just like the note menu. Also retain size when
@@ -278,14 +281,12 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 ** TODO Auto-update panes in view mode
    When a note changes, redraw any view pane that's showing that note. (Also
    relevant for other tabs.) How do this efficiently/lazily?
-** [0/2] Better separation of concern in pane modules
+** [0/1] Better separation of concern in pane modules
    + Base module: Should be the only module to look inside the pane
      element.---Do focusing, mode switching, loading/saving etc.
    + Multi module: Should be optional, and should only be concerned with
      creating/deleting and moving panes around. If it needs to focus, toggle
      mode, etc, it should invoke pane-base functions.
-*** TODO Rename basic pane module
-    `pane-base.js`, maybe?
 *** TODO Multi-pane module should be optional
     Currently, if the `pane-multi.js` import is removed, Nimnote stops working,
     since the pane-dragging module inserts the panes into <main>. However,

@@ -17,7 +17,7 @@
 // border.
 
 import { css, html, $doc, $main, $nav } from './shared.js'
-import { loadPane } from './panes.js'
+import { loadPane } from './pane-base.js'
 
 const MIME = 'text/x-note-id'
 let $moving = null                             // pane currently being dragged
