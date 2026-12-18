@@ -4,7 +4,7 @@
 import { html, showError, $body, $doc, $nav, $pane } from './shared.js'
 import './resize-menu.js'
 import './search.js'
-import './sync-icon.js'
+import './sync-spinner.js'
 import './new-note.js'
 import { loadPane } from './panes.js'
 import localNotes from './localnotes.js'
