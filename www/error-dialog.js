@@ -14,7 +14,7 @@
 //
 // Errors are also dumped onto the console (with a complete stack trace).
 
-import { $body, $doc, $win, css, html } from './shared.js'
+import { $body, $doc, $nav, $win, css, html } from './shared.js'
 
 const [$dialog] = html(`
 <dialog title="Esc to close.">
@@ -54,6 +54,18 @@ function handleErrors(err) {
   console.error(err)                           // also dump to console
 }
 
+// Display a status icon on the note menu.
+function noteMessage(errorOrNote) {
+  const isError = errorOrNote instanceof Error
+  const [id, msg] = [errorOrNote[isError ? 'noteId' : 'id'], errorOrNote]
+  let $link = $nav.querySelector(`[data-id="${id}"]`)
+  if (!$link) { return }
+  $link.classList.add(isError ? 'bad' : 'good')
+  if (isError) {
+      $link.title += `\n\nERROR:\n${String(msg)}`
+  }
+}
+
 // Close dialog if user clicks outside it. (Clicking anywhere on the screen,
 // except on a child element of the dialog, means target is set to the dialog
 // element.)
@@ -69,7 +81,8 @@ function handleDialogClose() {
 
 /** Main *********************************************************************/
 
-$doc.addEventListener('sync:error',         e => handleErrors(e.detail))
+$doc.addEventListener('sync:error',         e => noteMessage(e.detail))
+$doc.addEventListener('sync:note',          e => noteMessage(e.detail))
 $win.addEventListener('error',              e => handleErrors(e.error ?? e.message))
 $win.addEventListener('unhandledrejection', e => handleErrors(e.reason))
 $dialog.addEventListener('click', handleDialogClick)  // close dialog on click
@@ -107,6 +120,18 @@ dialog {
     background: #fff1; backdrop-filter: blur(9999px);
     max-width: 50ch;
   }
+}
+/* CSS for note menu items */
+nav a[data-id] {
+  position: relative;
+  &:after {
+    position: absolute;
+    font-size: 150%;
+    inset: 0 4px 0 auto; margin: auto;
+    width: fit-content; height: fit-content;
+  }
+  &.good:after { opacity:  .2; content: "👍"; filter: saturate(0) }
+  &.bad:after  { opacity: .75; content: "⚠️" }
 }`)
 
 //EOF

@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [64/64] DONE
+* [65/65] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -253,6 +253,14 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 ** DONE Rename basic pane module
    CLOSED: [2026-12-19 Sat 00:44]
    `pane-base.js`, maybe?
+** DONE Show errors in the note menu
+   CLOSED: [2026-12-19 Sat 08:59]
+   Sync errors related to individual notes should show up as icons in the note
+   menu.
+
+   NOTE: This requires an individual event for when the syncing of a note
+   succeeds, so that 'sync:error' events can be cleared away when they are
+   resolved.
 * [0/7] Multi-pane
 ** TODO Make panes resizable
    Make panes resizable, just like the note menu. Also retain size when
@@ -315,13 +323,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 
    NOTE: AVOID using trashcan icon (for closing pane): It reads too much like
    'delete note'. Instead use 'x'-like icon for 'close pane'.
-* TODO Show errors in the note menu
-  Sync errors related to individual notes should show up as icons in the note
-  menu.
-
-  NOTE: This requires an individual event for when the syncing of a note
-  succeeds, so that 'sync:error' events can be cleared away when they are
-  resolved.
 * TODO Errors for loadPane() etc.
   Current loadPane() dies silently, but this should be louder in the cases of
   actual errors.

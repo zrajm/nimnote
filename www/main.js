@@ -79,7 +79,9 @@ async function syncNote(id, remoteSynced) {
 
   // Remote changed: Pull, unless we also edited locally.
   if (!localNote.dirty) { return pull(id) }
-  throw new SyncError("Conflict: Edited both locally and remotely",
+  throw new SyncError("Conflict: Edited both locally and remotely" +
+                      `\nLocal:\t\t${localNote.synced} (dirty)` +
+                      `\nRemote:\t${remoteSynced}`,
                       { noteId: id })
 }
 
@@ -140,7 +142,8 @@ async function push({ dirty, ...note }) {
 // Synchronize all notes with server (in parallel).
 function syncAllNotes() {
   function fireEvent(detail) {
-    const name = detail instanceof Error ? 'error' : detail
+    const name = detail instanceof Error ? 'error' :
+          typeof detail === 'object'     ? 'note'  : detail
     $doc.dispatchEvent(new CustomEvent(`sync:${name}`, { detail }))
   }
   fireEvent('start')
@@ -151,10 +154,16 @@ function syncAllNotes() {
     const jobs = []
     for (const { id, synced } of remoteInfo) {
       localIds.delete(id)
-      jobs.push(syncNote(id, synced).catch(fireEvent))
+      jobs.push(
+        syncNote(id, synced)
+          .then(note => fireEvent(note))
+          .catch(fireEvent))
     }
     for (const id of localIds) {
-      jobs.push(syncNote(id, null).catch(fireEvent))
+      jobs.push(
+        syncNote(id, null)
+          .then(note => fireEvent(note))
+          .catch(fireEvent))
     }
     return Promise.all(jobs)                   // wait for every note
   }).catch(fireEvent)                          // list() failures -> sync:error
