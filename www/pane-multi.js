@@ -22,7 +22,10 @@ import { loadPane } from './pane-base.js'
 const MIME = 'text/x-note-id'
 let $moving = null                             // pane currently being dragged
 let target = null                              // drag target: { $pane, side }
-let $focused = null                            // element focused before drag
+let $focused = null                            // focused element before drag
+let $wasActive = null                          // active pane before drag
+let dragging = false                           // true between dragstart/dragend
+
 const [$hint] = html('<div class="drop-hint" hidden>') // drag hint
 export let $activePane = $main.querySelector('[data-pane]')
 
@@ -97,14 +100,28 @@ function makeNoteMenuItemsDraggable() {
     .forEach($link => { $link.draggable = true })
 }
 
-// Remember the currently focused element (to refocus after dragging).
+// Remember focused element and active pane. (This runs before the browser
+// moves focus to whatever was clicked).
 function handleMousedown() {
   $focused = document.activeElement
-  $focused.classList.add('focus')
+  $wasActive = $activePane
+}
+
+// Drag has started: Mark previously focused element, and undo the 'active'
+// change that the mousedown-focus may have caused.
+function handleDragstart() {
+  dragging = true
+  if ($wasActive && $wasActive !== $activePane) {
+    $activePane.classList.remove('active')
+    $wasActive.classList.add('active')
+    $activePane = $wasActive
+  }
+  $focused?.classList.add('focus')
 }
 
 // Update $activePane when a pane is focused.
 function handlePaneFocus(event) {
+  if (dragging) { return }
   const $pane = event.target.closest?.('[data-pane]')
   if (!$pane) { return }
   if ($activePane) { $activePane.classList.remove('active') }
@@ -184,6 +201,7 @@ function handleDragend() {
   $focused?.classList.remove('focus')
   $focused?.focus({ preventScroll: true })
   $focused = null
+  dragging = false
 }
 
 function handleDrop(event) {
@@ -194,6 +212,7 @@ function handleDrop(event) {
     $moving.remove()
     if (!$col.children.length) { $col.remove() }
     $moving = null
+    handleDragend()         // removed node's dragend won't reach document
     return
   }
   if (!target) { return hideHint() }
@@ -247,6 +266,7 @@ $nav.addEventListener('dragstart', handleMenuItemDragstart)
 $main.addEventListener('focusin', handlePaneFocus)
 $main.addEventListener('mousedown', handlePaneMousedown, true)
 $main.addEventListener('dragstart', handlePaneDragstart)
+document.addEventListener('dragstart', handleDragstart)
 document.addEventListener('dragover', handleDragover)
 document.addEventListener('dragleave', handleDragleave)
 document.addEventListener('dragend', handleDragend)
