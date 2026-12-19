@@ -59,7 +59,7 @@ aside {
 input, [data-pane] {
   outline: 1px solid #0000; outline-offset: -1px;
   &.active { outline-color: var(--secondary) }
-  &:focus-within, &.focus { outline-color: var(--accent) }
+  &:focus-within, &.focus, &:has(.focus) { outline-color: var(--accent) }
 }
 
 main {
@@ -68,8 +68,6 @@ main {
 }
 
 [data-pane] {
-  height: 100vh;
-  overflow: hidden;
   font-family: serif;
   background: var(--background);
   .view, .edit {
@@ -89,7 +87,6 @@ main {
   }
   &[data-pane="view"] > .edit,
   &[data-pane="edit"] > .view { display: none }
-  position: relative;
 }
 
 /*EOF*/
