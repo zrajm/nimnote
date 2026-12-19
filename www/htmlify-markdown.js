@@ -34,6 +34,7 @@ function modifyTextNodes(func, nodes = []) {
 // HTMLify markdown, curify quotes. Return array of DOM nodes.
 // If <caret> is given, insert a '<span caret></span>' there.
 export default function htmlifyMarkdown(markdown = '', caret = null) {
+  if (markdown.trim() === '') { return html('') }
   if (caret != null) {
     markdown = markdown.slice(0, caret) + '\b' + markdown.slice(caret)
   }

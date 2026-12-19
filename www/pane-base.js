@@ -10,7 +10,7 @@
 // subpane element for each mode ('.edit' and '.view').
 //
 //  <article data-pane="edit" tabindex="-1" data-id="..." class="active">
-//    <textarea class="edit">...</textarea>
+//    <textarea class="edit" placeholder="(empty)">...</textarea>
 //    <div class="view" tabindex="0">...</div>
 //  </article>
 
@@ -35,7 +35,7 @@ function randomNoteId() {
 
 // Returns <textarea class="edit"> with note source.
 function editSubpane(markdown) {
-  const [$tag] = html('<textarea class="edit">')
+  const [$tag] = html('<textarea class="edit" placeholder="(empty)">')
   $tag.value = markdown ?? ''
   return $tag
 }
