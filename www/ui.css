@@ -89,4 +89,13 @@ main {
   &[data-pane="edit"] > .view { display: none }
 }
 
+table {
+  border-collapse: collapse;
+  margin: 1em 0;
+  &, td, th {
+    border: 1px solid var(--foreground);
+    padding: 0 .25em;
+  }
+}
+
 /*EOF*/
