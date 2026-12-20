@@ -29,10 +29,15 @@ function dateStr(epochMs) {
     + x.timeZoneName.replace(/^GMT(.*)$/, (_, x) => x || '+00:00')
 }
 
-// Fetch the heading from a Markdown document.
+// Return heading + first line of content from Markdown text.
+const REGEX = RegExp(
+  /^(¶)(\n¶)?(?:\n|$)/.source                        // paragraph + optional para
+    .replace(
+      /¶/g, /\s*(?=\S)(?:[^\n]*(?:\n|$))+?/.source)) //paragraph
 function getNoteHeading(noteText = '') {
-  const [noteHeading] = noteText.match(/^\s*(\S.*)/) ?? ['']
-  return noteHeading.trim().replace(/^#+ */, '')
+  const [_, firstLine = '', secondLine = ''] = noteText.match(REGEX) ?? []
+  return [firstLine, secondLine]
+    .map(x => x.trim().replace(/^#+ */, '').replace(/\s+/, ' '))
 }
 
 function insertSorted($parent, $elem) {
@@ -105,7 +110,11 @@ function updateNoteMenuItem(note) {
   $item ??= html(`<a data-id="${note.id}">`)[0]
   $item.dataset.sortby = note.updated          // sort-by = updated time
   $item.title = titleStr(note)                 // mouseover text
-  $item.textContent = getNoteHeading(note.text)// menu item text
+  const [$head, $br, $text] = html('<strong></strong><br><small></small>')
+  const [head, text] = getNoteHeading(note.text)
+  $head.textContent = head
+  $text.textContent = text
+  $item.replaceChildren($head, $br, $text)
   insertSorted($nav, $item)                    // insert (or move) in menu
 }
 

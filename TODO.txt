@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [65/65] DONE
+* [66/66] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -261,6 +261,8 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    NOTE: This requires an individual event for when the syncing of a note
    succeeds, so that 'sync:error' events can be cleared away when they are
    resolved.
+** DONE Show second line of note in menu
+   CLOSED: [2026-12-20 Sun 16:22]
 * [0/7] Multi-pane
 ** TODO Make panes resizable
    Make panes resizable, just like the note menu. Also retain size when
@@ -342,8 +344,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   This also means we would drop some pre-call error handling before calling
   loadPane(). (For example main.js checks to see if $activePane is empty before
   invoking loadPane(), this would be unnecessary here.
-* TODO Tab in search should go to last active pane?
-  That is, go to `$currentPane`.
+* TODO Tab in search field should go to active pane?
 * TODO Which note to load initially is broken
   Currently the first loaded note will be shown (unless its a deleted note, in
   which case no note is show). Should instead use `?id={ID}` to determine
@@ -370,6 +371,9 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   + History API (pushState() etc) is more limited, but more widely supported.
 
   Use: https://SERVER/nimnote/?id=NOTE
+* TODO Hilite the current note in the menu
+* TODO Display sync warning in note pane (too)
+  So it's easier to see when there is a sync warning.
 * TODO Keyboard navigation mode
   Escape should go into a keyboard navigation mode.
 
@@ -631,6 +635,10 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 * TODO Concept doc: Idempotency
 * TODO Concept doc: File layout
 * TODO Concept doc: Note history
+* TODO Note menu text should skip leading metadata
+  I.e. when there's a '<!-- ... -->' or 'Author: ...' at the beginning of a
+  note that should not be shown in the note menu.
+* TODO Search should show snippets in note menu?
 * TODO Add 'Quick Start Guide' to beginning of API README
 * TODO Use blob-friendlier file storage format
   (See [[./concepts/blob.md]].)
@@ -638,7 +646,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   (See [[./concepts/encryption.md]].)
 * TODO Chunked encryption
   (See [[./concepts/encryption.md::Chunked Encryption]].)
-* [0/16] Frontend
+* [0/15] Frontend
 ** TODO Browser/back forward(?)
    See also: [[#DAoDT8QzKL2I]]
 
@@ -662,8 +670,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 ** TODO Create new app icon
    A glass of milk? Something related to milk and notes/note taking?
 ** TODO Separate (isolated) CSS for edit view
-** TODO Show second line of note in menu
-   Be able to show highlighted line/snippet if search is active.
 ** TODO Cache notes correctly
    Currently, rendering the note loads it from localStorage, but in all other
    instances it is loaded from the server.

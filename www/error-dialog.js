@@ -126,12 +126,19 @@ nav a[data-id] {
   position: relative;
   &:after {
     position: absolute;
-    font-size: 150%;
-    inset: 0 4px 0 auto; margin: auto;
+    font-size: 160%;
+    inset: 0 8px 0 auto; margin: auto;
     width: fit-content; height: fit-content;
   }
-  &.good:after { opacity:  .2; content: "👍"; filter: saturate(0) }
-  &.bad:after  { opacity: .75; content: "⚠️" }
+  &.good:after { content: "👍"; filter: saturate(0); opacity: .2 }
+  &.bad:after  { content: "⚠️"; filter: saturate(.75)
+      drop-shadow(0 0 1px #222)
+      drop-shadow(0 0 1px #222)
+      drop-shadow(0 0 1px #222)
+      drop-shadow(0 0 2px #222)
+      drop-shadow(0 0 2px #222)
+      drop-shadow(0 0 3px #222);
+  }
 }`)
 
 //EOF
