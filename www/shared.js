@@ -19,7 +19,7 @@ export function css(css) {
 export function html(x) {
   const t = $doc.createElement('template')
   t.innerHTML = x.trim()
-  return t.content.children
+  return t.content.childNodes
 }
 
 //EOF
