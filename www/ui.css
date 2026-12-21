@@ -37,6 +37,7 @@ aside {
   border-right: 1px solid #8883;
   background: var(--menu-bg);
   & > nav {
+    height: 100%;
     &.top::before, &.bottom::after { opacity: 0 }
     &::before, &::after {
       content: '';
