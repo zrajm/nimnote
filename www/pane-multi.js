@@ -281,7 +281,7 @@ main > .col > [data-pane] { flex: 1 1 0; min-height: 0; overflow: auto }
 main > .col:not(:has(> [data-pane]:not(.dragging))) { display: none }
 .drop-hint {
   position: fixed; z-index: 99; pointer-events: none; box-sizing: border-box;
-  border: 0 solid var(--accent);
+  border: 0 solid var(--acc1-bg);
   &[data-side=left]   { border-left-width:   8px }
   &[data-side=right]  { border-right-width:  8px }
   &[data-side=top]    { border-top-width:    8px }

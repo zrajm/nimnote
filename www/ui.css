@@ -6,23 +6,23 @@ html { box-sizing: border-box; }
 
 html {
   color-scheme: light dark;
-  --accent: #47e;     --accent-hover: #58f;
-  --secondary: #aaa;
-  --on-accent: #000;
-  --background: #fff;
-  --foreground: #111;
-  --link: #06c;
+  --acc1-bg: #47e;     --acc1-hi: #58f;
+  --acc2-bg: #aaa;
+  --acc1-fg: #000;
+  --body-bg: #fff;
+  --body-fg: #111;
+  --link-fg: #06c;
 }
 @media (prefers-color-scheme: dark) {
   html {
-    --secondary: #666;
-    --background: #111;
-    --foreground: #eee;
-    --link: #6cf;
+    --acc2-bg: #666;
+    --body-bg: #111;
+    --body-fg: #eee;
+    --link-fg: #6cf;
   }
 }
 body {
-  background: var(--background); color: var(--foreground);
+  background: var(--body-bg); color: var(--body-fg);
   margin: 0; font: 16px/1.6 system-ui, sans-serif;
   display: flex;
   height: 100vh;
@@ -33,7 +33,7 @@ body {
 /* Remove "Found a sectioned h1 element [...]" warning */
 h1 { font-size: 2em; margin-block: 0.67em; }
 
-a { color: var(--link) }
+a { color: var(--link-fg) }
 a, button { cursor: pointer }
 
 nav { overflow-y: scroll; max-height: 100vh; }
@@ -61,8 +61,8 @@ aside {
 
 input, [data-pane] {
   outline: 1px solid #0000; outline-offset: -1px;
-  &.active { outline-color: var(--secondary) }
-  &:focus-within, &.focus, &:has(.focus) { outline-color: var(--accent) }
+  &.active { outline-color: var(--acc2-bg) }
+  &:focus-within, &.focus, &:has(.focus) { outline-color: var(--acc1-bg) }
 }
 
 main {
@@ -72,7 +72,7 @@ main {
 
 [data-pane] {
   font-family: serif;
-  background: var(--background);
+  background: var(--body-bg);
   .view, .edit {
     display: block;
     width: 100%; height: 100%;
@@ -87,7 +87,7 @@ main {
     resize: none;
     font-size: inherit;
     background: none;
-    &::placeholder { opacity: .5; color: var(--foreground) }
+    &::placeholder { opacity: .5; color: var(--body-fg) }
   }
   &[data-pane="view"] > .edit,
   &[data-pane="edit"] > .view { display: none }
@@ -97,7 +97,7 @@ table {
   border-collapse: collapse;
   margin: 1em 0;
   &, td, th {
-    border: 1px solid var(--foreground);
+    border: 1px solid var(--body-fg);
     padding: 0 .25em;
   }
 }

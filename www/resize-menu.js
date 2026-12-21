@@ -76,7 +76,7 @@ aside {
     cursor: ew-resize;
   }
   &.hover:after, &.resizing:after {
-    background: var(--accent);
+    background: var(--acc1-bg);
   }
 }`)
 

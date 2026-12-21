@@ -34,15 +34,15 @@ css(`
   touch-action: manipulation;
   position: fixed; right: 24px; bottom: 24px;
   width: 56px; height: 56px; border: none; border-radius: 50%;
-  color: var(--on-accent); background: var(--accent);
+  color: var(--acc1-fg); background: var(--acc1-bg);
   display: flex; & svg { margin: auto }
   box-shadow: 0 4px 12px #0008;
   &:hover {
-    background: var(--accent-hover);
+    background: var(--acc1-hi);
     box-shadow: 0 6px 16px #0008;
   }
   &:active { transform: scale(0.92) }
-  &:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px }
+  &:focus-visible { outline: 3px solid var(--acc1-bg); outline-offset: 3px }
 }`)
 
 //EOF
