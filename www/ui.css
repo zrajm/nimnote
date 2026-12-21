@@ -7,20 +7,13 @@ html { box-sizing: border-box; }
 html {
   color-scheme: light dark;
   --acc1-bg: #47e;     --acc1-hi: #58f;
-  --acc2-bg: #aaa;
+  --acc2-bg: light-dark(#aaa, #666);
   --acc1-fg: #000;
-  --body-bg: #fff;
-  --body-fg: #111;
-  --link-fg: #06c;
+  --body-bg: light-dark(#fff, #111);
+  --body-fg: light-dark(#111, #eee);
+  --link-fg: light-dark(#06c, #6cf);
 }
-@media (prefers-color-scheme: dark) {
-  html {
-    --acc2-bg: #666;
-    --body-bg: #111;
-    --body-fg: #eee;
-    --link-fg: #6cf;
-  }
-}
+
 body {
   background: var(--body-bg); color: var(--body-fg);
   margin: 0; font: 16px/1.6 system-ui, sans-serif;
