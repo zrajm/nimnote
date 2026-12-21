@@ -123,12 +123,12 @@ dialog {
 }
 /* CSS for note menu items */
 nav a[data-id] {
-  position: relative;
   &:after {
     position: absolute;
     font-size: 160%;
-    inset: 0 8px 0 auto; margin: auto;
+    inset: 0 .5rem 0 auto; margin: auto;
     width: fit-content; height: fit-content;
+    z-index: 2;
   }
   &.good:after { content: "👍"; filter: saturate(0); opacity: .2 }
   &.bad:after  { content: "⚠️"; filter: saturate(.75)

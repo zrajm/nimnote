@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [66/66] DONE
+* [67/67] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -263,6 +263,16 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    resolved.
 ** DONE Show second line of note in menu
    CLOSED: [2026-12-20 Sun 16:22]
+** DONE The note menu should fade out foreground color
+   CLOSED: [2026-12-21 Mon 18:36]
+   Text color fading into the background to indicate that content
+   continues/overflows its container in that direction.
+
+   Should be used horizontally to indicate that menu item is to narrow to show
+   full text, and vertically to indicate that the menu can be scrolled down (or
+   up). The Deepseek chat GUI (chat.deepseek.com) does this vertically in its
+   sidebar menu, while Claude (claude.ai) does it horizontally in their
+   sidebar.
 * [0/7] Multi-pane
 ** TODO Make panes resizable
    Make panes resizable, just like the note menu. Also retain size when
@@ -646,7 +656,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   (See [[./concepts/encryption.md]].)
 * TODO Chunked encryption
   (See [[./concepts/encryption.md::Chunked Encryption]].)
-* [0/15] Frontend
+* [0/14] Frontend
 ** TODO Browser/back forward(?)
    See also: [[#DAoDT8QzKL2I]]
 
@@ -706,15 +716,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 ** TODO Make Markdown library & CSS configurable
    User should be able to drop in their own Markdown parsing code, and their
    own CSS for rendered notes.
-** TODO The note-selection menu should fade out foreground color
-   Text color fading into the background to indicate that content
-   continues/overflows its container in that direction.
-
-   Should be used horizontally to indicate that menu item is to narrow to show
-   full text, and vertically to indicate that the menu can be scrolled down (or
-   up). The Deepseek chat GUI (chat.deepseek.com) does this vertically in its
-   sidebar menu, while Claude (claude.ai) does it horizontally in their
-   sidebar.
 ** TODO Draggable note menu(?)
    Allow the note menu to move on shift drag? Should it work as a full-fledged
    pane? (If so, we can no longer use it as the spot to drop panes on to remove
