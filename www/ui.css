@@ -31,13 +31,15 @@ h1 { font-size: 2em; margin-block: 0.67em; }
 a { color: var(--link-fg) }
 a, button { cursor: pointer }
 
-nav { overflow-y: scroll; max-height: 100vh; }
 aside {
-  width: 300px;
-  border-right: 1px solid #8883;
-  background: var(--menu-bg);
   & > nav {
+    width: 300px;
+    /* 1px 'border' to the right. */
+    background: linear-gradient(#8882, #8882) right / 1px 100% no-repeat,
+                var(--menu-bg);
     height: 100%;
+    max-height: 100%;
+    overflow-y: scroll;
     &.top::before, &.bottom::after { opacity: 0 }
     &::before, &::after {
       content: '';
@@ -58,8 +60,9 @@ aside {
     }
     & > :not([hidden]) {
       display: block;
+      background: var(--menu-bg);
       padding: .25rem .5rem;
-      border: solid #8882; border-width: 0 0 1px 0;
+      border: solid #8882; border-width: 0 1px 1px 0;
       min-height: 2lh;
       text-decoration: none;
       color: currentColor;
