@@ -132,12 +132,12 @@ nav a[data-id] {
   }
   &.good:after { content: "👍"; filter: saturate(0); opacity: .2 }
   &.bad:after  { content: "⚠️"; filter: saturate(.75)
-      drop-shadow(0 0 1px #222)
-      drop-shadow(0 0 1px #222)
-      drop-shadow(0 0 1px #222)
-      drop-shadow(0 0 2px #222)
-      drop-shadow(0 0 2px #222)
-      drop-shadow(0 0 3px #222);
+      drop-shadow(0 0 1px var(--menu-bg))
+      drop-shadow(0 0 1px var(--menu-bg))
+      drop-shadow(0 0 1px var(--menu-bg))
+      drop-shadow(0 0 2px var(--menu-bg))
+      drop-shadow(0 0 2px var(--menu-bg))
+      drop-shadow(0 0 3px var(--menu-bg));
   }
 }`)
 

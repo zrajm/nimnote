@@ -197,9 +197,30 @@ function loadFirstMenuItem() {
   loadPane($activePane, noteId)
 }
 
+// Add vertical scroll fade to note menu.
+// (This disables the scroll fade when reaching start/end of menu.)
+function trackScroll($el) {
+  function update() {
+    $el.classList.toggle('top', $el.scrollTop <= 0)
+    $el.classList.toggle(
+      'bottom', $el.scrollTop + $el.clientHeight >= $el.scrollHeight - 1)
+  }
+  const ro = new ResizeObserver(update)
+  function observeChildren() {
+    ro.disconnect()
+    ro.observe($el)
+    for (const child of $el.children) { ro.observe(child) }
+    update()
+  }
+  $el.addEventListener('scroll', update, { passive: true })
+  new MutationObserver(observeChildren).observe($el, { childList: true })
+  observeChildren()
+}
+
 /** Main *********************************************************************/
 
 $nav.addEventListener('click', handleNoteMenuClick)
+trackScroll($nav)
 
 localNotes.onChange(note => updateNoteMenuItem(note))
 populateNoteMenu().finally(loadFirstMenuItem)
