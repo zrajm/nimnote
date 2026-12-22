@@ -32,9 +32,9 @@ a { color: var(--link-fg) }
 a, button { cursor: pointer }
 
 aside {
+  width: 300px;
   & > nav {
-    width: 300px;
-    /* 1px 'border' to the right. */
+    /* 1px 'border' on the right side */
     background: linear-gradient(#8882, #8882) right / 1px 100% no-repeat,
                 var(--menu-bg);
     height: 100%;
