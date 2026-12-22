@@ -12,6 +12,15 @@ import { $activePane } from './pane-multi.js'
 import localNotes from './localnotes.js'
 import remoteNotes, { SyncError } from './remotenotes.js'
 
+// Regex matching heading + 1st paragraph of note (skipping metadata preamble).
+const HEADING_REGEX = RegExp(
+  '^_(?:C|H)?(_P)(\n_P)?(?:\n|$)'.replace(/[_PCH]/g, x => ({
+    C: /(?:<!--[^]*?-->)+/,                    // HTML comments
+    H: /(?:[a-z0-9.-]+:.*(?:\n[ \t].*)*\n)+\n/,// HTTP header-like
+    P: /(?:.*(?:\n|$))+?/,                     // paragraph
+    _: /\s*(?=\S)/,                            // pre-paragraph space
+  }[x].source)), 'i')
+
 /** Functions ****************************************************************/
 
 function dateStr(epochMs) {
@@ -30,12 +39,8 @@ function dateStr(epochMs) {
 }
 
 // Return heading + first line of content from Markdown text.
-const REGEX = RegExp(
-  /^(¶)(\n¶)?(?:\n|$)/.source                        // paragraph + optional para
-    .replace(
-      /¶/g, /\s*(?=\S)(?:[^\n]*(?:\n|$))+?/.source)) //paragraph
-function getNoteHeading(noteText = '') {
-  const [_, firstLine = '', secondLine = ''] = noteText.match(REGEX) ?? []
+function getNoteHeading(text = '') {
+  const [_, firstLine = '', secondLine = ''] = text.match(HEADING_REGEX) ?? []
   return [firstLine, secondLine]
     .map(x => x.trim().replace(/^#+ */, '').replace(/\s+/, ' '))
 }
