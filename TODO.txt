@@ -278,10 +278,11 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    When search item is the only thing in the menu (because user searched for
    something that doesn't exist) there should NOT be a scroll-down scroll fade
    shown.
-* [0/2] Search field problems
-** TODO Placeholder
+** DONE Search field placeholder disappears on hover
+   CLOSED: [2026-12-22 Tue 01:21]
    Disappears on hover?
-** TODO Hover background
+** DONE Search field hover background not hilited
+   CLOSED: [2026-12-22 Tue 01:21]
    Hovering over the search field should be hilited in the same way as hiliting
    for the other note menu items.
 * [0/7] Multi-pane

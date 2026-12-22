@@ -44,14 +44,16 @@ $input.addEventListener('input', update)
 
 css(`
 nav > input {
+  --bkg: #0000;
   padding-left: .5rem; width: 100%;
   background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"\
     width="24" height="24"><path d="m22 24-8-8 2-2 8 8zM16.1 9.4a6.7 6.7 0 1\
     0-13.4 0 6.7 6.7 0 0 0 13.4 0zm2.7 0A9.4 9.4 0 1 1 0 9.4a9.4 9.4 0 0 1\
-    18.8 0z" fill="%23888"/></svg>') no-repeat right .5rem center / 24px 24px;
+    18.8 0z" fill="%23888"/></svg>') no-repeat right .5rem center / 24px 24px,
+    var(--bkg);
   font: inherit;
   &.overlap { background-image: none }
-  &:not(:placeholder-shown) { outline: 1px solid #888; outline-offset: -1px }
-}`)
+  &:not(:placeholder-shown) { outline: 1px solid #888; outline-offset: -1px; --bkg: #8882 }
+o}`)
 
 //EOF

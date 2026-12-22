@@ -13,7 +13,7 @@ html {
   --body-fg: light-dark(#111, #eee);
   --link-fg: light-dark(#06c, #6cf);
   --menu-bg: color-mix(in oklab, var(--body-bg), #888 7%);
-  nav a:hover {
+  nav > :hover {
     --menu-bg: color-mix(in oklab, var(--body-bg), #888 20%);
   }
 }
@@ -60,7 +60,6 @@ aside {
     }
     & > :not([hidden]) {
       display: block;
-      background: var(--menu-bg);
       padding: .25rem .5rem;
       border: solid #8882; border-width: 0 1px 1px 0;
       min-height: 2lh;
@@ -68,7 +67,7 @@ aside {
       color: currentColor;
       white-space: nowrap;
       overflow: hidden;
-      &:hover { box-shadow: inset 0 0 0 9999px var(--menu-bg) }
+      &:hover { box-shadow: inset 0 0 0 9999px #8882 }
       & > small { opacity: .5; font-size: 95% }
       & > strong { font-weight: normal }
       & > strong:empty:before,
