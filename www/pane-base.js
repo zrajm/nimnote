@@ -37,8 +37,14 @@ function paneOf($el) {
 }
 
 // Returns a new, empty pane element (not inserted into the DOM).
-export function createPane() {
-  return html('<article data-pane="edit" tabindex="-1">')[0]
+export function createPane(mode) {
+  mode = mode === 'view' ? 'view' : 'edit'     // may come from drag data
+  return html(`<article data-pane="${mode}" tabindex="-1">`)[0]
+}
+
+// Returns mode of pane ('edit' or 'view').
+export function getPaneMode() {
+  return $selected.dataset.pane
 }
 
 // Select the pane to act upon.

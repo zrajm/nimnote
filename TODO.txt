@@ -307,7 +307,10 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
     + Multi module: Should be optional, and should only be concerned with
       creating/deleting and moving panes around. If it needs to focus, toggle
       mode, etc, it should invoke pane-base functions.
-* [0/7] Multi-pane
+** DONE Dragging panes between windows(!)
+   CLOSED: [2026-12-22 Tue 05:01]
+   Dragging a menu item Just Works, dragging a pane does nothing.
+* [1/7] Multi-pane
 ** TODO Make panes resizable
    Make panes resizable, just like the note menu. Also retain size when
    dragging panes around?
@@ -355,8 +358,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 
    NOTE: AVOID using trashcan icon (for closing pane): It reads too much like
    'delete note'. Instead use 'x'-like icon for 'close pane'.
-** TODO Dragging panes between windows(!)
-   Dragging a menu item Just Works, dragging a pane does nothing.
 * TODO Errors for loadPane() etc.
   Current loadPane() dies silently, but this should be louder in the cases of
   actual errors.

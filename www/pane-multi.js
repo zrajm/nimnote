@@ -11,7 +11,7 @@
 //
 // A new pane is created by dragging a menu item outside the menu. Panes can be
 // moved around by shift-dragging. Shift-dragging a pane onto the note menu
-// removes the pane.
+// removes the pane. Panes can also be moved to another browser window.
 //
 // One pane is always active (when loading/creating a note, they show up in the
 // active pane). Optionally the active pane may also be focused (but another
@@ -22,11 +22,13 @@
 
 import { css, html, $doc, $main, $nav } from './shared.js'
 import {
-  createPane, loadPane, refreshPane, savePane, selectPane,
+  createPane, getNoteId, getPaneMode, loadPane, refreshPane, savePane,
+  selectPane,
 } from './pane-base.js'
 import localNotes from './localnotes.js'
 
 const MIME = 'text/x-note-id'
+const PANE_MIME = 'text/x-pane-mode'           // only set when dragging a pane
 let $moving = null                             // pane currently being dragged
 let target = null                              // drag target: { $pane, side }
 let $focused = null                            // focused element before drag
@@ -117,6 +119,12 @@ function isRemovable($el) {
     $main.querySelectorAll('[data-pane]').length > 1
 }
 
+// True if a pane from another window is over the menu.
+function isForeignRemoval({ target, dataTransfer }) {
+  return !$moving && dataTransfer.types.includes(PANE_MIME) &&
+    target.closest?.('aside')
+}
+
 // Save and remove pane. If it was active, activate the first remaining pane.
 function removePane($pane) {
   selectPane($pane)
@@ -180,7 +188,11 @@ function handlePaneDragstart(event) {
   const $pane = event.target.closest?.('[data-pane]')
   if (!$pane || !$pane.draggable) { return }
   $moving = $pane
-  event.dataTransfer.setData(MIME, '')         // only type is used
+  selectPane($pane)
+  savePane()                                   // other window reads storage
+  event.dataTransfer.setData(MIME, getNoteId() ?? '')
+  event.dataTransfer.setData(PANE_MIME, getPaneMode())
+  selectPane($activePane)
   event.dataTransfer.effectAllowed = 'move'
   setTimeout(() => $pane.classList.add('dragging'))
 }
@@ -188,7 +200,7 @@ function handlePaneDragstart(event) {
 // Document-level: Works anywhere over <main>, even gaps and textareas.
 function handleDragover(event) {
   if (!event.dataTransfer.types.includes(MIME)) { return }
-  if (isRemovable(event.target)) {
+  if (isRemovable(event.target) || isForeignRemoval(event)) {
     event.preventDefault()
     event.dataTransfer.dropEffect = 'move'
     return hideHint()
@@ -208,7 +220,8 @@ function handleDragover(event) {
   if ($pane === $moving) { return hideHint() } // can't drop on itself
 
   event.preventDefault()
-  event.dataTransfer.dropEffect = $moving ? 'move' : 'copy'
+  event.dataTransfer.dropEffect =
+    event.dataTransfer.types.includes(PANE_MIME) ? 'move' : 'copy'
   const paneRect = $pane.getBoundingClientRect()
   const side = sideOf(paneRect, event.clientX, event.clientY)
 
@@ -222,11 +235,16 @@ function handleDragleave(event) {
   if (!event.relatedTarget) { hideHint() }
 }
 
-function handleDragend() {
+function handleDragend(event) {
   hideHint()
   if ($moving) {
     $moving.draggable = false
     $moving.classList.remove('dragging')
+    // $moving is still set here only if the drop was not in this window.
+    if (event?.dataTransfer.dropEffect === 'move' &&
+        $main.querySelectorAll('[data-pane]').length > 1) {
+      removePane($moving)
+    }
   }
   $moving = null
   $focused?.classList.remove('focus')
@@ -236,6 +254,10 @@ function handleDragend() {
 }
 
 function handleDrop(event) {
+  if (isForeignRemoval(event)) {               // source window removes it
+    event.preventDefault()
+    return hideHint()
+  }
   if (isRemovable(event.target)) {
     event.preventDefault()
     hideHint()
@@ -256,10 +278,11 @@ function handleDrop(event) {
     $el.draggable = false
     $el.classList.remove('dragging')
   } else {
-    if (!id) { return }
-    $el = createPane()
+    const mode = event.dataTransfer.getData(PANE_MIME)
+    if (!id && !mode) { return }
+    $el = createPane(mode)
     selectPane($el)
-    loadPane(id)
+    loadPane(id || undefined)
     selectPane($activePane)
   }
   if (!$pane) {
