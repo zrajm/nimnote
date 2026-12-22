@@ -1,6 +1,8 @@
 // -*- mode: js; js-indent-level: 2 -*-
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 
+import htmlifyMarkdown from './htmlify-markdown.js'
+
 export const $doc = document
 export const $nav = document.querySelector('nav')
 export const $win = window
@@ -20,6 +22,32 @@ export function html(x) {
   const t = $doc.createElement('template')
   t.innerHTML = x.trim()
   return t.content.childNodes
+}
+
+// Return URL object if href points to Nimnote itself, otherwise null.
+export function appUrl(href) {
+  if (!URL.canParse(href, location.href)) { return null }
+  const url = new URL(href, location.href)
+  const path = x => x.pathname.replace(/\/index\.html$/, '/')
+  return url.origin === location.origin && path(url) === path(location)
+    ? url : null
+}
+
+function openExternalLinksInNewTab($el) {
+  for (const $a of $el.querySelectorAll('a[href]')) {
+    const href = $a.getAttribute('href')
+    if (appUrl(href) || !URL.canParse(href, location.href) ||
+        !/^https?:$/.test(new URL(href, location.href).protocol)) { continue }
+    $a.target = '_blank'
+    $a.rel = 'noopener noreferrer'
+  }
+}
+
+// Render markdown into element.
+export function renderMarkdown($el, markdown, caret) {
+  $el.replaceChildren(...htmlifyMarkdown(markdown, caret))
+  openExternalLinksInNewTab($el)
+  return $el
 }
 
 //EOF

@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [78/78] DONE
+* [77/77] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -321,9 +321,15 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    history buttons can be used. Their function is limited however, and they
    have no effect in edit mode. The URL in the browser address bar reflects
    your where you are at any given time.
-* TODO External links should open in new tab
-* TODO Links to other notes should work
-* [1/7] Multi-pane
+** DONE External links should open in new tab
+   CLOSED: [2026-12-22 Tue 07:11]
+** DONE Links to other notes should work
+   CLOSED: [2026-12-22 Tue 07:11]
+** DONE Back/forward edit/view switching
+   CLOSED: [2026-12-22 Tue 08:42]
+   When navigating, switching between view and edit modes are considered history
+   events, as well as clicking links to other notes or hash links within a note.
+* [0/6] Multi-pane
 ** TODO Make panes resizable
    Make panes resizable, just like the note menu. Also retain size when
    dragging panes around?

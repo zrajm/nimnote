@@ -2,7 +2,7 @@
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 
 import './error-dialog.js'
-import { html, $doc, $main, $nav } from './shared.js'
+import { appUrl, html, renderMarkdown, $doc, $main, $nav } from './shared.js'
 import './resize-menu.js'
 import './search.js'
 import './sync-spinner.js'
@@ -190,6 +190,7 @@ function handleNoteMenuClick(event) {
   if (nonLeft || metaKey || ctrlKey || shiftKey || altKey) { return }
   event.preventDefault()
   const noteId = event.target.closest('a[data-id]')?.dataset?.id
+  if (noteId) { trapHistory() }
   loadPane(noteId)
 }
 
@@ -227,6 +228,12 @@ function scrollToHash($pane) {
   }
 }
 
+// What a pane is showing. (A hash means view mode, no hash means edit mode.)
+function stateOf($pane) {
+  const { id, pane, hash } = $pane.dataset
+  return { id, hash: pane === 'view' ? hash || '#' : undefined }
+}
+
 // Reflect the active pane's note and hash in the URL (without reloading).
 function updateUrl() {
   const $pane = getActivePane()
@@ -237,19 +244,30 @@ function updateUrl() {
   } else {
     url.searchParams.delete('id')
   }
+  if ($pane) { shown.set($pane, stateOf($pane)) }
   url.hash = $pane?.dataset.pane === 'view'    // view mode: at least '#'
     ? $pane.dataset.hash || '#' : ''
   history.replaceState(history.state, '', url)
 }
 
-// Forget a pane's hash when it switches to edit mode, or to another note.
+// Record mode and note changes, including those made outside navigation.
 function handlePaneChange(mutations) {
   for (const { target: $pane, attributeName, oldValue } of mutations) {
     if ((attributeName === 'data-pane' && $pane.dataset.pane === 'edit') ||
         (attributeName === 'data-id' && oldValue != null)) {
       delete $pane.dataset.hash
-      trails.delete($pane)
     }
+  }
+  for (const $pane of new Set(mutations.map(x => x.target))) {
+    const previous = shown.get($pane)
+    const current = stateOf($pane)
+    if (previous?.id && !restoring.has($pane) &&
+        (previous.id !== current.id || previous.hash !== current.hash)) {
+      const trail = getTrail($pane)
+      trail.back.push(previous)
+      trail.fwd = []
+    }
+    shown.set($pane, current)
   }
   updateUrl()
 }
@@ -266,30 +284,69 @@ function goToHash($pane, hash) {
 
 // Return the pane's own little history.
 function getTrail($pane) {
-  if (!trails.has($pane)) {
-    trails.set($pane, { list: [$pane.dataset.hash], i: 0 })
-  }
+  if (!trails.has($pane)) { trails.set($pane, { back: [], fwd: [] }) }
   return trails.get($pane)
 }
 
-// Go to a new hash, adding it to the pane's history.
-function visit($pane, hash) {
-  const trail = getTrail($pane)
-  if (hash !== trail.list[trail.i]) {
-    trail.list.splice(++trail.i, Infinity, hash)
+// Make pane show the given note, mode and hash.
+async function show($pane, { id, hash }) {
+  if (id !== $pane.dataset.id) {
+    await loadPane(id)                         // loads into active pane
+    if ($pane.dataset.id !== id) { throw Error(`Note '${id}' not found`) }
+  }
+  const mode = hash ? 'view' : 'edit'
+  if ($pane.dataset.pane !== mode) {
+    if (mode === 'view') {
+      renderMarkdown($pane.querySelector('.view'),
+                     $pane.querySelector('.edit').value)
+    } else {
+      $pane.querySelector('.view').replaceChildren()
+    }
+    $pane.dataset.pane = mode
+    $pane.querySelector(`.${mode}`).focus({ preventScroll: true })
   }
   goToHash($pane, hash)
 }
 
-// Move back (-1) or forward (+1) in the active pane's history. (View mode only.)
-function step(direction) {
-  const $pane = getActivePane()
-  if ($pane.dataset.pane !== 'view') { return }
+// Go somewhere new, recording exactly one history event.
+async function visit($pane, target) {
+  const now = stateOf($pane)
+  if (target.id === now.id && target.hash === now.hash) { return }
   const trail = getTrail($pane)
-  const i = trail.i + direction
-  if (i < 0 || i >= trail.list.length) { return }
-  trail.i = i
-  goToHash($pane, trail.list[i])
+  trail.back.push(now)
+  trail.fwd = []
+  restoring.add($pane)
+  try {
+    await show($pane, target)
+  } finally {
+    // Allow any pending MutationObserver notification to run while suppressed.
+    await Promise.resolve()
+    restoring.delete($pane)
+  }
+}
+
+// Move back (-1) or forward (+1) in the active pane's history.
+async function step(direction) {
+  const $pane = getActivePane()
+  const { back, fwd } = getTrail($pane)
+  const [from, to] = direction < 0 ? [back, fwd] : [fwd, back]
+  if (!from.length) {
+    if (direction < 0) {
+      throw Error("To REALLY exit Nimnote, you'll have " +
+                  "to use the history menu. Sorry! :(")
+    }
+    return
+  }
+  const target = from.pop()
+  const now = stateOf($pane)
+  to.push(now)
+  restoring.add($pane)
+  try {
+    await show($pane, target)
+  } finally {
+    await Promise.resolve()
+    restoring.delete($pane)
+  }
 }
 
 // Surround the current browser history entry with a 'back' and a 'fwd' entry,
@@ -302,14 +359,20 @@ function trapHistory() {
   history.back()
 }
 
+// Open links to notes in the current pane.
 function handleLinkClick(event) {
   const { metaKey, ctrlKey, shiftKey, altKey } = event
-  const $link = event.target.closest('.view a[href^="#"]')
+  const $link = event.target.closest('.view a[href]')
   if (!$link || metaKey || ctrlKey || shiftKey || altKey) { return }
+  const $pane = $link.closest('[data-pane]')
+  const href = $link.getAttribute('href')
+  const url = appUrl(href)
+  const id = href.startsWith('#') ? $pane.dataset.id : url?.searchParams.get('id')
+  if (!id) { return }
   event.preventDefault()
   $link.closest('.view').focus({ preventScroll: true }) // activates pane
   trapHistory()
-  visit($link.closest('[data-pane]'), $link.getAttribute('href'))
+  return visit($pane, { id, hash: href.match(/#.*/) ? url.hash || '#' : undefined })
 }
 
 function handlePopstate({ state }) {
@@ -322,7 +385,8 @@ function handlePopstate({ state }) {
   } else if (state === 'mid') {
     updateUrl()
   } else {                                     // hash typed in address bar
-    visit(getActivePane(), getHash())
+    const $pane = getActivePane()
+    visit($pane, { id: $pane.dataset.id, hash: getHash() })
   }
 }
 
@@ -354,17 +418,26 @@ trackScroll($nav)
 localNotes.onChange(note => updateNoteMenuItem(note))
 
 const startId = new URLSearchParams(location.search).get('id')
-const trails = new WeakMap()                   // per pane hash history
+const trails = new WeakMap()                   // per pane history
+const shown = new WeakMap()                    // what each pane last showed
+const restoring = new WeakSet()                // panes moving in history
 const startHash = getHash()
 if (startHash) {                               // hash in URL: view mode
   Object.assign(getActivePane().dataset, { pane: 'view', hash: startHash })
 }
+shown.set(getActivePane(), stateOf(getActivePane()))
 new MutationObserver(handlePaneChange).observe($main, {
   subtree: true, attributeOldValue: true,
   attributeFilter: ['class', 'data-id', 'data-pane'],
 })
 window.addEventListener('popstate', handlePopstate)
 $main.addEventListener('click', handleLinkClick)
+$main.addEventListener('dblclick', e => {
+  if (e.target.closest?.('[data-pane]')) { trapHistory() }
+}, true)
+window.addEventListener('click', e => {        // 'new note' button
+  if (e.target.closest?.('.fab')) { trapHistory() }
+}, true)
 
 const menuReady = populateNoteMenu()
   .finally(() => loadFirstMenuItem(!startId))

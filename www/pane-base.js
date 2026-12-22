@@ -17,8 +17,7 @@
 //    <div class="view" tabindex="0">...</div>
 //  </article>
 
-import { html, $main } from './shared.js'
-import htmlifyMarkdown from './htmlify-markdown.js'
+import { html, renderMarkdown, $main } from './shared.js'
 import localNotes from './localnotes.js'
 
 const MOUSE_DRAG_PX = 8                        // movement counted as a drag
@@ -76,8 +75,7 @@ function editSubpane(markdown) {
 // Returns <div class="view"> with markdown rendered as HTML.
 function viewSubpane(markdown) {
   const [$tag] = html(`<div class="view" tabindex="0">`)
-  $tag.replaceChildren(...htmlifyMarkdown(markdown))
-  return $tag
+  return renderMarkdown($tag, markdown)
 }
 
 // Save note in given pane as local note.
@@ -136,8 +134,7 @@ export function refreshPane(note) {
   if (!$textarea || $textarea.value === note.text) { return }
   $textarea.value = note.text
   if ($pane.dataset.pane === 'view') {
-    $pane.querySelector('& > .view')
-      .replaceChildren(...htmlifyMarkdown(note.text))
+    renderMarkdown($pane.querySelector('& > .view'), note.text)
   }
 }
 
@@ -150,13 +147,12 @@ function togglePaneMode($pane, offset) {
   const noteText = $pane.querySelector('& > textarea')?.value
   const $view    = $pane.querySelector('& > .view')
   $pane.dataset.pane = paneMode
-  $view.replaceChildren(...(                   // view subpane
-    toEdit
-      ? []                                     //   -> edit mode: clear it
-      : htmlifyMarkdown(noteText, offset)      //   -> view mode: update it
-  ))
-  const $subpane = $pane.querySelector(`.${paneMode}`)
-  return $subpane                              // current subpane
+  if (toEdit) {
+    $view.replaceChildren()                    // -> edit mode: clear it
+  } else {
+    renderMarkdown($view, noteText, offset)    // -> view mode: update it
+  }
+  return $pane.querySelector(`.${paneMode}`)   // current subpane
 }
 
 // On mousedown, 2nd click, store text cursor position (before word hiliting).
