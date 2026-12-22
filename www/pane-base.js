@@ -149,6 +149,21 @@ function flushAllPanes() {
   [...saveTimers.keys()].forEach(flushPane)
 }
 
+// Refresh every pane showing a saved (or synced) note.
+function refreshPanes(note) {
+  if (note.deleted) { return }
+  for (const $pane of $main.querySelectorAll('[data-pane]')) {
+    if ($pane.dataset.id !== note.id || saveTimers.has($pane)) { continue }
+    const $textarea = $pane.querySelector('& > textarea')
+    if (!$textarea || $textarea.value === note.text) { continue }
+    $textarea.value = note.text
+    if ($pane.dataset.pane === 'view') {
+      $pane.querySelector('& > .view')
+        .replaceChildren(...htmlifyMarkdown(note.text))
+    }
+  }
+}
+
 /** Main *********************************************************************/
 
 $main.addEventListener('mousedown', handlePaneMousedown)
@@ -161,5 +176,6 @@ window.addEventListener('pagehide', flushAllPanes)
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { flushAllPanes() }
 })
+localNotes.onChange(refreshPanes)
 
 //EOF

@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [71/71] DONE
+* [72/72] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -289,6 +289,10 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    CLOSED: [2026-12-22 Tue 01:47]
    Now waits briefly before saving the note. (Also saved on pane close, tab
    close or focus shifting away from pane.)
+** DONE Auto-update panes in view mode
+   CLOSED: [2026-12-22 Tue 02:02]
+   When a note changes, redraw any view pane that's showing that note. (Also
+   relevant for other tabs.) How do this efficiently/lazily?
 * [0/7] Multi-pane
 ** TODO Make panes resizable
    Make panes resizable, just like the note menu. Also retain size when
@@ -317,9 +321,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    + Shift keypress (possibly after short timeout): Show tooltip in corner to
      indicate to user panes can be shift-dragged to move them? (Using only
      explanatory graphic?)
-** TODO Auto-update panes in view mode
-   When a note changes, redraw any view pane that's showing that note. (Also
-   relevant for other tabs.) How do this efficiently/lazily?
 ** [0/1] Better separation of concern in pane modules
    + Base module: Should be the only module to look inside the pane
      element.---Do focusing, mode switching, loading/saving etc.
