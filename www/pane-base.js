@@ -19,8 +19,10 @@ import htmlifyMarkdown from './htmlify-markdown.js'
 import localNotes from './localnotes.js'
 
 const MOUSE_DRAG_PX = 8                        // movement counted as a drag
+const AUTOSAVE_MS = 1000                       // typing pause before saving
 
 let caret, downX, downY
+const saveTimers = new Map()                   // pending save, per pane
 
 /** Functions ****************************************************************/
 
@@ -127,9 +129,37 @@ function handlePaneDoubleClick({ target, clientX, clientY }) {
   }
 }
 
+// (Re)start pane's autosave timer on every edit.
+function handlePaneInput({ target }) {
+  const $pane = target.closest('[data-pane]')
+  if (!$pane) { return }
+  clearTimeout(saveTimers.get($pane))
+  saveTimers.set($pane, setTimeout(() => flushPane($pane), AUTOSAVE_MS))
+}
+
+// Save pane now, if it has a pending autosave.
+function flushPane($pane) {
+  if (!$pane || !saveTimers.has($pane)) { return }
+  clearTimeout(saveTimers.get($pane))
+  saveTimers.delete($pane)
+  savePane($pane)
+}
+
+function flushAllPanes() {
+  [...saveTimers.keys()].forEach(flushPane)
+}
+
 /** Main *********************************************************************/
 
 $main.addEventListener('mousedown', handlePaneMousedown)
 $main.addEventListener('dblclick', handlePaneDoubleClick)
+$main.addEventListener('input', handlePaneInput)
+$main.addEventListener('focusout', e => {
+  flushPane(e.target.closest('[data-pane]'))
+})
+window.addEventListener('pagehide', flushAllPanes)
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { flushAllPanes() }
+})
 
 //EOF

@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [68/68] DONE
+* [71/71] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -285,6 +285,10 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    CLOSED: [2026-12-22 Tue 01:21]
    Hovering over the search field should be hilited in the same way as hiliting
    for the other note menu items.
+** DONE Auto-save locally
+   CLOSED: [2026-12-22 Tue 01:47]
+   Now waits briefly before saving the note. (Also saved on pane close, tab
+   close or focus shifting away from pane.)
 * [0/7] Multi-pane
 ** TODO Make panes resizable
    Make panes resizable, just like the note menu. Also retain size when
