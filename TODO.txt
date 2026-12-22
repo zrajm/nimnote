@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [73/73] DONE
+* [78/78] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -310,6 +310,19 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 ** DONE Dragging panes between windows(!)
    CLOSED: [2026-12-22 Tue 05:01]
    Dragging a menu item Just Works, dragging a pane does nothing.
+** DONE Added `id=NOTE` to URL + view history
+   CLOSED: [2026-12-22 Tue 05:54]
+   When loading nimnote, any specified note is also loaded, and, if a hash
+   fragment is present in the web address, the note is loaded in view mode and
+   navigated to corresponding section. (Adding a '#' without anything after
+   will open the note in view mode without navigating within the document.)
+
+   Clicking internal links in view mode navigates you around, and the browser
+   history buttons can be used. Their function is limited however, and they
+   have no effect in edit mode. The URL in the browser address bar reflects
+   your where you are at any given time.
+* TODO External links should open in new tab
+* TODO Links to other notes should work
 * [1/7] Multi-pane
 ** TODO Make panes resizable
    Make panes resizable, just like the note menu. Also retain size when
@@ -378,32 +391,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   loadPane(). (For example main.js checks to see if $activePane is empty before
   invoking loadPane(), this would be unnecessary here.
 * TODO Tab in search field should go to active pane?
-* TODO Which note to load initially is broken
-  Currently the first loaded note will be shown (unless its a deleted note, in
-  which case no note is show). Should instead use `?id={ID}` to determine
-  which note to load (which, after having loaded all notes, should default to
-  the topmost note if `id` query parameter is unset).
-* TODO Individual note link URLs
-  :PROPERTIES:
-  :CUSTOM_ID: DAoDT8QzKL2I
-  :END:
-  One should be able to link to an individual note. This should load Nimnote
-  with the specified note loaded. When focusing a pane, the current note's link
-  should be displayed in the URL bar of the browser.
-
-  Clicking on links inside a markdown document should work for internal
-  navigation (hash links) and links to other notes. (Shift+click to open in a
-  new pane?) Links elsewhere should open in new tab/window.
-
-  Back/forward should work as expected when looking at rendered markdown. But
-  how exactly when in edit mode?
-
-  + Navigation API (implemented in January 2026 in Firefox, but older in
-    Chrome) can be used to control what happens if user type stuff into the URL
-    bar.
-  + History API (pushState() etc) is more limited, but more widely supported.
-
-  Use: https://SERVER/nimnote/?id=NOTE
 * TODO Hilite the current note in the menu
 * TODO Display sync warning in note pane (too)
   So it's easier to see when there is a sync warning.
@@ -679,22 +666,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   (See [[./concepts/encryption.md]].)
 * TODO Chunked encryption
   (See [[./concepts/encryption.md::Chunked Encryption]].)
-* [0/14] Frontend
-** TODO Browser/back forward(?)
-   See also: [[#DAoDT8QzKL2I]]
-
-   + How should browser back/forward work here? Should they navigate just the
-     current pane? (Going back/forward between loaded notes?) Or the entire
-     window? (Switching between different pane layouts?) Or a combination of
-     those? (That sounds confusing.)
-
-   POSSIBLE SOLUTION: Think of panes as something temporary. Browser address
-   bar reflects the current pane (loading new note or changing pane updates
-   it).---If this is true, what happens if user presses enter in the address
-   bar? Does that wipe all frames, loading only that note? (BAD: Since browser
-   back button will undo this.) Or does it load the specified note into the
-   current frame? (Better, user can still start from just one pane by loading a
-   note address in a new browser tab.)
+* [0/13] Frontend
 ** TODO Only save/create/delete locally (without pushing to server)
    But, after doing so, trigger syncing.
 ** TODO Periodic sync
