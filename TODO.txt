@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [72/72] DONE
+* [73/73] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -293,6 +293,20 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    CLOSED: [2026-12-22 Tue 02:02]
    When a note changes, redraw any view pane that's showing that note. (Also
    relevant for other tabs.) How do this efficiently/lazily?
+** DONE Multi-pane module is now optional
+   CLOSED: [2026-12-22 Tue 04:42]
+   Currently, if the `pane-multi.js` import is removed, Nimnote stops working,
+   since the pane-dragging module inserts the panes into <main>. However,
+   without pane-dragging at least one pane is needed and $activePane needs to
+   be set. Fix this!
+
+   Better separation of concern in pane modules:
+
+    + Base module: Should be the only module to look inside the pane
+      element.---Do focusing, mode switching, loading/saving etc.
+    + Multi module: Should be optional, and should only be concerned with
+      creating/deleting and moving panes around. If it needs to focus, toggle
+      mode, etc, it should invoke pane-base functions.
 * [0/7] Multi-pane
 ** TODO Make panes resizable
    Make panes resizable, just like the note menu. Also retain size when
@@ -321,17 +335,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    + Shift keypress (possibly after short timeout): Show tooltip in corner to
      indicate to user panes can be shift-dragged to move them? (Using only
      explanatory graphic?)
-** [0/1] Better separation of concern in pane modules
-   + Base module: Should be the only module to look inside the pane
-     element.---Do focusing, mode switching, loading/saving etc.
-   + Multi module: Should be optional, and should only be concerned with
-     creating/deleting and moving panes around. If it needs to focus, toggle
-     mode, etc, it should invoke pane-base functions.
-*** TODO Multi-pane module should be optional
-    Currently, if the `pane-multi.js` import is removed, Nimnote stops working,
-    since the pane-dragging module inserts the panes into <main>. However,
-    without pane-dragging at least one pane is needed and $activePane needs to
-    be set. Fix this!
 ** TODO Pane mode switching refactor
    The logic for moving the cursor when switching pane mode, should all be
    in the togglePaneMode() function.
@@ -352,6 +355,8 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 
    NOTE: AVOID using trashcan icon (for closing pane): It reads too much like
    'delete note'. Instead use 'x'-like icon for 'close pane'.
+** TODO Dragging panes between windows(!)
+   Dragging a menu item Just Works, dragging a pane does nothing.
 * TODO Errors for loadPane() etc.
   Current loadPane() dies silently, but this should be louder in the cases of
   actual errors.

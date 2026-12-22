@@ -5,6 +5,10 @@
 // dragging of multiple panes. If this module is not imported, everything
 // should work just fine, except that you'll only get a single note pane.
 //
+// This module treats any element with a [data-pane] attribute as a pane, and
+// only moves it around, or sets classes and attributes on it. Anything to do
+// with the content of a pane is handled by 'pane-base.js'.
+//
 // A new pane is created by dragging a menu item outside the menu. Panes can be
 // moved around by shift-dragging. Shift-dragging a pane onto the note menu
 // removes the pane.
@@ -17,7 +21,10 @@
 // border.
 
 import { css, html, $doc, $main, $nav } from './shared.js'
-import { loadPane } from './pane-base.js'
+import {
+  createPane, loadPane, refreshPane, savePane, selectPane,
+} from './pane-base.js'
+import localNotes from './localnotes.js'
 
 const MIME = 'text/x-note-id'
 let $moving = null                             // pane currently being dragged
@@ -27,9 +34,26 @@ let $wasActive = null                          // active pane before drag
 let dragging = false                           // true between dragstart/dragend
 
 const [$hint] = html('<div class="drop-hint" hidden>') // drag hint
-export let $activePane = $main.querySelector('[data-pane]')
+let $activePane = $main.querySelector('[data-pane]')
 
 /** Functions ****************************************************************/
+
+// Make $pane the active (and selected) pane.
+function activate($pane) {
+  $activePane?.classList.remove('active')
+  $pane.classList.add('active')
+  $activePane = $pane
+  selectPane($pane)
+}
+
+// Refresh all panes showing a saved (or synced) note.
+function refreshAllPanes(note) {
+  for (const $pane of $main.querySelectorAll('[data-pane]')) {
+    selectPane($pane)
+    refreshPane(note)
+  }
+  selectPane($activePane)
+}
 
 function hideHint() {
   $hint.hidden = true
@@ -93,6 +117,20 @@ function isRemovable($el) {
     $main.querySelectorAll('[data-pane]').length > 1
 }
 
+// Save and remove pane. If it was active, activate the first remaining pane.
+function removePane($pane) {
+  selectPane($pane)
+  savePane()                                   // flush unsaved edits
+  const $col = $pane.parentElement
+  $pane.remove()
+  if (!$col.children.length) { $col.remove() }
+  if ($pane === $activePane) {
+    activate($main.querySelector('[data-pane]'))
+  } else {
+    selectPane($activePane)
+  }
+}
+
 // Register note elements in menu as draggable.
 function makeNoteMenuItemsDraggable() {
   $nav
@@ -111,11 +149,7 @@ function handleMousedown() {
 // change that the mousedown-focus may have caused.
 function handleDragstart() {
   dragging = true
-  if ($wasActive && $wasActive !== $activePane) {
-    $activePane.classList.remove('active')
-    $wasActive.classList.add('active')
-    $activePane = $wasActive
-  }
+  if ($wasActive && $wasActive !== $activePane) { activate($wasActive) }
   $focused?.classList.add('focus')
 }
 
@@ -123,10 +157,7 @@ function handleDragstart() {
 function handlePaneFocus(event) {
   if (dragging) { return }
   const $pane = event.target.closest?.('[data-pane]')
-  if (!$pane) { return }
-  if ($activePane) { $activePane.classList.remove('active') }
-  $pane.classList.add('active')
-  $activePane = $pane
+  if ($pane) { activate($pane) }
 }
 
 // Initialize menu item dragging.
@@ -149,7 +180,7 @@ function handlePaneDragstart(event) {
   const $pane = event.target.closest?.('[data-pane]')
   if (!$pane || !$pane.draggable) { return }
   $moving = $pane
-  event.dataTransfer.setData(MIME, $pane.dataset.id)
+  event.dataTransfer.setData(MIME, '')         // only type is used
   event.dataTransfer.effectAllowed = 'move'
   setTimeout(() => $pane.classList.add('dragging'))
 }
@@ -208,9 +239,7 @@ function handleDrop(event) {
   if (isRemovable(event.target)) {
     event.preventDefault()
     hideHint()
-    const $col = $moving.parentElement
-    $moving.remove()
-    if (!$col.children.length) { $col.remove() }
+    removePane($moving)
     $moving = null
     handleDragend()         // removed node's dragend won't reach document
     return
@@ -228,8 +257,10 @@ function handleDrop(event) {
     $el.classList.remove('dragging')
   } else {
     if (!id) { return }
-    ;[$el] = html('<article data-pane="edit" tabindex="-1">')
-    loadPane($el, id)
+    $el = createPane()
+    selectPane($el)
+    loadPane(id)
+    selectPane($activePane)
   }
   if (!$pane) {
     $main.append(makeColumn($el))
@@ -250,13 +281,9 @@ function handleDrop(event) {
 
 $main.append($hint)
 
-// Make sure there's at least one pane.
-if (!$activePane) {
-  [$activePane] = html('<article data-pane="edit" tabindex="-1">')
-  $main.append($activePane)
-}
-$activePane.classList.add('active')
 $main.querySelectorAll('& > [data-pane]').forEach(wrapWithColumn)
+activate($activePane)                          // pane-base ensures one exists
+localNotes.onChange(refreshAllPanes)
 
 makeNoteMenuItemsDraggable()
 new MutationObserver(makeNoteMenuItemsDraggable)
@@ -276,7 +303,7 @@ document.addEventListener('mousedown', handleMousedown, true)
 css(`
 main { display: flex; flex-direction: row; gap: 1px; background: #8882 }
 main > .col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 1px }
-main > .col > [data-pane] { flex: 1 1 0; min-height: 0; overflow: auto }
+main > .col > [data-pane] { flex: 1 1 0 }
 .dragging { display: none }
 main > .col:not(:has(> [data-pane]:not(.dragging))) { display: none }
 .drop-hint {

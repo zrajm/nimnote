@@ -7,8 +7,8 @@ import './resize-menu.js'
 import './search.js'
 import './sync-spinner.js'
 import './new-note.js'
-import { loadPane    } from './pane-base.js'
-import { $activePane } from './pane-multi.js'
+import { getNoteId, loadPane } from './pane-base.js'
+import './pane-multi.js'                       // optional
 import localNotes from './localnotes.js'
 import remoteNotes, { SyncError } from './remotenotes.js'
 
@@ -189,17 +189,16 @@ function handleNoteMenuClick(event) {
   const { button: nonLeft, metaKey, ctrlKey, shiftKey, altKey } = event
   if (nonLeft || metaKey || ctrlKey || shiftKey || altKey) { return }
   event.preventDefault()
-  if (!$activePane) { return }
   const noteId = event.target.closest('a[data-id]')?.dataset?.id
-  loadPane($activePane, noteId)
+  loadPane(noteId)
 }
 
 // If no note is loaded, load first menu item into note pane.
 function loadFirstMenuItem() {
-  if ($activePane.dataset.id) { return }       // pane already has a note
+  if (getNoteId()) { return }                  // pane already has a note
   const $firstMenuItem = $nav.querySelector('[data-id]')
   const noteId = $firstMenuItem?.dataset.id
-  loadPane($activePane, noteId)
+  loadPane(noteId)
 }
 
 // Add vertical scroll fade to note menu.

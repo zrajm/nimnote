@@ -4,8 +4,7 @@
 // Add plus button in bottom right corner for creating a note.
 
 import { $body, css, html } from './shared.js'
-import { clearPane   } from './pane-base.js'
-import { $activePane } from './pane-multi.js'
+import { clearPane } from './pane-base.js'
 
 const [$button] = html(                        // floating action button
 `<button class="fab" aria-label="Create new">
@@ -15,10 +14,8 @@ const [$button] = html(                        // floating action button
 /** Functions ****************************************************************/
 
 async function handleButtonClick() {
-  if (!$activePane) { return }
   try {
-    await clearPane($activePane)
-    $activePane.querySelector('& > textarea')?.focus()
+    await clearPane()                          // also focuses the new note
   } catch (cause) {
     throw Error("Can't create note", { cause })
   }

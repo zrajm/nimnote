@@ -4,12 +4,15 @@
 // Functions for handling an individual note pane. A pane is either in 'edit'
 // or 'view' mode (in which the user either edits, or views the rendered
 // markdown). Only one view is shown at a time. The subpanes are focusable, but
-// the outer pane element is not. The last focused pane is '.active'.
+// the outer pane element is not.
 //
-// In the DOM each pane consists of a '[data-pane]' wrapping element, and
-// subpane element for each mode ('.edit' and '.view').
+// This module only knows about one pane at a time: the selected one (see
+// selectPane()). All exported functions act on that pane.
 //
-//  <article data-pane="edit" tabindex="-1" data-id="..." class="active">
+// In the DOM a pane consists of a '[data-pane]' wrapping element, and subpane
+// element for each mode ('.edit' and '.view').
+//
+//  <article data-pane="edit" tabindex="-1" data-id="...">
 //    <textarea class="edit" placeholder="(empty)">...</textarea>
 //    <div class="view" tabindex="0">...</div>
 //  </article>
@@ -22,9 +25,31 @@ const MOUSE_DRAG_PX = 8                        // movement counted as a drag
 const AUTOSAVE_MS = 1000                       // typing pause before saving
 
 let caret, downX, downY
-const saveTimers = new Map()                   // pending save, per pane
+let $selected = null                           // pane acted upon
+let $unsaved = null                            // pane with pending autosave
+let saveTimer
 
 /** Functions ****************************************************************/
+
+// Returns the pane that element $el is in (or null).
+function paneOf($el) {
+  return $el?.closest?.('[data-pane]') ?? null
+}
+
+// Returns a new, empty pane element (not inserted into the DOM).
+export function createPane() {
+  return html('<article data-pane="edit" tabindex="-1">')[0]
+}
+
+// Select the pane to act upon.
+export function selectPane($pane) {
+  $selected = $pane
+}
+
+// Returns ID of note in pane (or undefined).
+export function getNoteId() {
+  return $selected.dataset.id
+}
 
 // Returns 12 char (URL-safe, unpadded) base64 string (with 72 bit randomness).
 // Character set is [a-zA-Z0-9_-] (= 6 bits per character).
@@ -49,8 +74,12 @@ function viewSubpane(markdown) {
   return $tag
 }
 
-// Save note in pane as local note.
-export async function savePane($pane) {
+// Save note in given pane as local note.
+async function save($pane) {
+  if ($pane === $unsaved) {                    // cancel pending autosave
+    clearTimeout(saveTimer)
+    $unsaved = null
+  }
   const $textarea = $pane.querySelector('& > textarea')
   if (!$textarea) { return }
   return localNotes.update({
@@ -59,10 +88,10 @@ export async function savePane($pane) {
   })
 }
 
-// Load local note into pane. (Saves current note first.)
-export async function loadPane($pane, noteId) {
+// Load local note into given pane. (Saves current note first.)
+async function load($pane, noteId) {
   if (noteId == null || noteId === $pane.dataset.id) { return }
-  await savePane($pane)                        // save previous note
+  await save($pane)                            // save previous note
   const note = await localNotes.get(noteId)
   if (!note) { return }
   $pane.replaceChildren(editSubpane(note.text), viewSubpane(note.text))
@@ -73,12 +102,37 @@ export async function loadPane($pane, noteId) {
   $subpane.scrollTop = 0
 }
 
+// The exported functions read $selected once, before any 'await', so a change
+// of selection does not affect an operation already started.
+export function savePane() {
+  return save($selected)
+}
+
+export function loadPane(noteId) {
+  return load($selected, noteId)
+}
+
 // Clear pane, creating new note. (Saves current note first.)
-export async function clearPane($pane) {
-  await savePane($pane)                        // save previous note
+export async function clearPane() {
+  const $pane = $selected
+  await save($pane)                            // save previous note
   const note = await localNotes.update({ id: randomNoteId() })
   $pane.dataset.pane = 'edit'                  // switch to edit mode
-  return loadPane($pane, note.id)
+  return load($pane, note.id)
+}
+
+// Update pane if it shows the given (saved or synced) note.
+export function refreshPane(note) {
+  const $pane = $selected
+  if (note.deleted) { return }
+  if ($pane.dataset.id !== note.id || $pane === $unsaved) { return }
+  const $textarea = $pane.querySelector('& > textarea')
+  if (!$textarea || $textarea.value === note.text) { return }
+  $textarea.value = note.text
+  if ($pane.dataset.pane === 'view') {
+    $pane.querySelector('& > .view')
+      .replaceChildren(...htmlifyMarkdown(note.text))
+  }
 }
 
 // Toggle pane edit/view mode. If offset is given, then scroll to that position
@@ -111,7 +165,7 @@ function handlePaneMousedown(event) {
 function handlePaneDoubleClick({ target, clientX, clientY }) {
   // Ignore double-click-drag (e.g. extending the word selection).
   if (Math.hypot(clientX - downX, clientY - downY) > MOUSE_DRAG_PX) { return }
-  const $pane    = target.closest('[data-pane]')
+  const $pane = paneOf(target)
   const $subpane = togglePaneMode($pane, caret)
   $subpane.focus({ preventScroll: true })
 
@@ -129,53 +183,38 @@ function handlePaneDoubleClick({ target, clientX, clientY }) {
   }
 }
 
-// (Re)start pane's autosave timer on every edit.
+// (Re)start autosave timer on every edit.
 function handlePaneInput({ target }) {
-  const $pane = target.closest('[data-pane]')
+  const $pane = paneOf(target)
   if (!$pane) { return }
-  clearTimeout(saveTimers.get($pane))
-  saveTimers.set($pane, setTimeout(() => flushPane($pane), AUTOSAVE_MS))
+  if ($pane !== $unsaved) { flush() }          // don't drop earlier edits
+  clearTimeout(saveTimer)
+  $unsaved = $pane
+  saveTimer = setTimeout(flush, AUTOSAVE_MS)
 }
 
-// Save pane now, if it has a pending autosave.
-function flushPane($pane) {
-  if (!$pane || !saveTimers.has($pane)) { return }
-  clearTimeout(saveTimers.get($pane))
-  saveTimers.delete($pane)
-  savePane($pane)
-}
-
-function flushAllPanes() {
-  [...saveTimers.keys()].forEach(flushPane)
-}
-
-// Refresh every pane showing a saved (or synced) note.
-function refreshPanes(note) {
-  if (note.deleted) { return }
-  for (const $pane of $main.querySelectorAll('[data-pane]')) {
-    if ($pane.dataset.id !== note.id || saveTimers.has($pane)) { continue }
-    const $textarea = $pane.querySelector('& > textarea')
-    if (!$textarea || $textarea.value === note.text) { continue }
-    $textarea.value = note.text
-    if ($pane.dataset.pane === 'view') {
-      $pane.querySelector('& > .view')
-        .replaceChildren(...htmlifyMarkdown(note.text))
-    }
-  }
+// Save now, if there is a pending autosave.
+function flush() {
+  if ($unsaved) { save($unsaved) }
 }
 
 /** Main *********************************************************************/
 
+// Use existing pane, or create one.
+$selected = $main.querySelector('[data-pane]')
+if (!$selected) {
+  $selected = createPane()
+  $main.append($selected)
+}
+
 $main.addEventListener('mousedown', handlePaneMousedown)
 $main.addEventListener('dblclick', handlePaneDoubleClick)
 $main.addEventListener('input', handlePaneInput)
-$main.addEventListener('focusout', e => {
-  flushPane(e.target.closest('[data-pane]'))
-})
-window.addEventListener('pagehide', flushAllPanes)
+$main.addEventListener('focusout', flush)
+window.addEventListener('pagehide', flush)
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { flushAllPanes() }
+  if (document.hidden) { flush() }
 })
-localNotes.onChange(refreshPanes)
+localNotes.onChange(refreshPane)
 
 //EOF

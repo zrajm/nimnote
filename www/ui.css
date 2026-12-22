@@ -103,6 +103,8 @@ main {
 [data-pane] {
   font-family: serif;
   background: var(--body-bg);
+  height: 100%;
+  overflow: auto;
   .view, .edit {
     display: block;
     width: 100%; height: 100%;
