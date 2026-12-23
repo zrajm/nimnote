@@ -11,7 +11,6 @@ use open      qw(:std :encoding(utf-8)); # undeclared streams in UTF-8
 use charnames qw(:full :short);          # unneeded in v5.16
 
 use JSON::PP ();
-use MIME::Base64 qw(encode_base64url);
 use Time::HiRes ();
 use B ();
 use bytes ();
@@ -20,7 +19,6 @@ binmode STDIN,  ':raw';
 binmode STDOUT, ':raw';
 
 # Settings.
-my $CREATE_TRIES = 10;                         # tries for finding unique id
 my $DATA_DIR   = '../data';
 my $FILE_EXT   = '.json';                      # file ext used in data dir
 my $USER_REGEX = qr/[a-z][a-z0-9-]{1,30}/;     # basic auth username
@@ -37,7 +35,7 @@ my ($REMOTE_USER)  = ($ENV{REMOTE_USER}    // '') =~ /^($USER_REGEX)\z/;
 my $BIN_DIR     = __FILE__ =~ m#^(.*)/# ? $1 : '';
 my $JSON        = JSON::PP->new->utf8->canonical;
 my %STATUS_TEXT = (
-    200 => 'OK',                 201 => 'Created',   204 => 'No Content',
+    200 => 'OK',                 201 => 'Created',
     400 => 'Bad Request',        404 => 'Not Found',
     405 => 'Method Not Allowed', 409 => 'Conflict',
     500 => 'Internal Server Error',
@@ -63,13 +61,7 @@ sub handle_request {
     chdir("$BIN_DIR/$DATA_DIR") or fail(500, "Missing user data directory");
     chdir($REMOTE_USER)         or fail(500, "Unknown user '$REMOTE_USER'");
 
-    my ($id, $since) = requested_params();
-    fail(400, "Parameters 'id' and 'since' can't be combined")
-        if defined($id) and defined($since);
-    fail(400, "Invalid 'id' value")
-        if defined($id) && $id !~ /^$ID_REGEX\z/;
-    fail(400, "Invalid 'since' value")
-        if defined($since) and $since !~ /^-?\d+\z/;
+    my ($id, $since) = get_request_parameters();
     for ($REQUEST_METHOD) {
         /^GET$/    && !defined $id && do { list_notes($since); last };
         /^GET$/                    && do { get_note($id);      last };
@@ -80,21 +72,25 @@ sub handle_request {
     }
 }
 
-# Parse query string. Returns list `($id, $since)`, where either value is
-# undef if not given. (`since` is milliseconds since epoch.) Anything but
-# these two parameters is an error.
-sub requested_params {
+# Parse query string. Returns list `($id, $since)`, where either value is undef
+# if not given. (`since` is milliseconds since epoch.) Anything but these two
+# parameters is an error.
+sub get_request_parameters {
     return () unless defined $QUERY_STRING && length $QUERY_STRING;
     my %param;
-    for my $pair (split /&/, $QUERY_STRING, -1) {
+    for my $pair (split(/&/, $QUERY_STRING, -1)) {
         my ($key, $value) = $pair =~ /^(id|since)=([^&]*)\z/
-            or fail(400, "Query string must be id={id} or since={timestamp}");
-        fail(400, "Query parameter '$key' given more than once")
-            if exists $param{$key};
+            or fail(400, "Only parameters 'id' and 'since' are allowed");
+        fail(400, "Parameter '$key' may only be given once")
+            if exists($param{$key});
         $param{$key} = $value;
     }
-    fail(400, "Query parameter 'since' must be an integer")
-        if defined $param{since} && $param{since} !~ /^\d+\z/;
+    fail(400, "Parameter 'since' must be integer")
+        if exists($param{since}) && $param{since} !~ /^-?\d+\z/;
+    fail(400, "Parameter 'id' must be 12 character url-safe base64")
+        if defined($param{id}) && $param{id} !~ /^$ID_REGEX\z/;
+    fail(400, "Parameters 'id' and 'since' can't be combined")
+        if defined($param{id}) and defined($param{since});
     return @param{qw/id since/};
 }
 
@@ -115,12 +111,11 @@ sub verify_boolean {
 }
 sub verify_text {
     my ($x) = @_;
-    die "is too large\n" if bytes::length($x) >= 10 * 1024 * 1024;
+    die "has too many characters\n" if bytes::length($x) >= 10 * 1024 * 1024;
 }
 
-sub verify_note {
+sub verify_body {
     my ($note, @unused) = @_;
-    return "Not a hashref\n" if ref($note) ne 'HASH';
     my %verify_property_value = (
         id      => \&verify_id_string,
         synced  => \&verify_integer,
@@ -135,11 +130,11 @@ sub verify_note {
             die "is missing\n" unless defined $note->{$prop};
             $verify_property_value{$prop}($note->{$prop});
             1;
-        } or fail(400, "Property '$prop' $@");
+        } or fail(400, "Property '$prop' $@ (in request body)");
     }
     for my $prop (sort keys %$note) {
         exists $verify_property_value{$prop}
-            or fail(400, "Property '$prop' is invalid")
+            or fail(400, "Unknown property name '$prop' (in request body)")
     }
 }
 
@@ -161,7 +156,10 @@ sub list_notes {
     } read_dir('.');
     @list = grep { ($_->{synced} // 0) >= $since } @list
         if defined $since;
-    reply(200, { list => \@list, $since ? (since => $since) : () });
+    reply(200, {
+        list => \@list,
+        defined($since) ? (since => $since) : (),
+    });
 }
 
 # Return note object.
@@ -176,8 +174,7 @@ sub get_note {
 sub update_note {
     my ($id) = @_;
     my $body = read_body();
-    verify_note($body, qw/deleted/);
-    fail(400, "Body 'id' required")                  if not exists $body->{id};
+    verify_body($body, qw/deleted/);
     fail(400, "Body & URL 'id' values must be same") if $body->{id} ne $id;
     fail(404, "Note not found")                      if not -f note_path($id);
     $body->{synced} = millinow();
@@ -189,9 +186,7 @@ sub update_note {
 sub create_note {
     my ($id) = @_;
     my $body = read_body();
-    verify_note($body, qw/deleted synced/);
-    fail(400, "URL 'id' value required")             if not defined $id;
-    fail(400, "Body 'id' value required")            if not exists $body->{id};
+    verify_body($body, qw/deleted synced/);
     fail(400, "Body & URL 'id' values must be same") if $id ne $body->{id};
     fail(409, "Note already exists")                 if -e note_path($id);
     $body->{synced} = millinow();
@@ -202,7 +197,6 @@ sub create_note {
 # Delete note.
 sub delete_note {
     my ($id) = @_;
-    fail(400, "URL 'id' value required") unless defined $id;
     fail(404, "Note not found")          unless -f note_path($id);
     my $body = {
         id      => $id,
@@ -248,11 +242,9 @@ sub millistat {
 # Set file mtime using milliseconds (= Javascript standard).
 sub millitouch {
     my ($file, $ms) = @_;
-    die "millitouch(): missing timestamp" unless defined $ms;
     my $t = $ms / 1000;              # ms -> fractional epoch seconds
     Time::HiRes::utime($t, $t, $file)
-        or die "millitouch(): can't set mtime on $file: $!";
-    return 1;
+        or die "millitouch(): Can't set mtime on file '$file': $!";
 }
 
 # Get list of files in a directory.
@@ -297,8 +289,7 @@ sub write_note {
     my $path = note_path($body->{id});
     my $temp = "$path.$$.tmp";
     write_file($temp, $JSON->encode($body));
-    millitouch($temp, $body->{synced})
-        or fail(400, "Property 'synced' is missing");
+    millitouch($temp, $body->{synced});
     rename($temp, $path) or do {
         unlink($temp);
         die "Can't rename file '$temp': $!";
