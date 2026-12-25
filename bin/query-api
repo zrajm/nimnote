@@ -20,9 +20,9 @@
 # current time ('created' only when creating a note).
 #
 #    Fetch : [GET]  [id|since]
-#    Create:  POST   id text           [[updated] created]
+#    Create:  PUT    id text           [[updated] created]
 #    Update:  PUT    id text    synced  [updated] created
-#    Delete:  DELETE id deleted synced  [updated] created
+#    Delete:  PUT    id deleted synced  [updated] created
 #
 # To get a timestamp for the current time use `date +%s%3N`.
 
@@ -42,7 +42,7 @@
 ###############################################################################
 
 AUTHOR="zrajm <zrajm@klingonska.org>"
-VERSION=1.0.0                                         # https://semver.org/
+VERSION=1.0.1                                         # https://semver.org/
 VERSION_DATE='25 December 2026'
 CREATED_DATE='25 December 2026' # never change!
 

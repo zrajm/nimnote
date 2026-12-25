@@ -21,6 +21,8 @@ use bytes ();
 
 # Settings.
 my $DATA_DIR   = '../data';
+my $CURRENT_DIR = 'current';                   # live notes
+my $DELETED_DIR = 'deleted';                   # tombstones
 my $FILE_EXT   = '.json';                      # file ext used in data dir
 my $USER_REGEX = qr/[a-z][a-z0-9-]{1,30}/;     # basic auth username
 my $ID_REGEX   = qr/[a-zA-Z0-9_-]{12}/;
@@ -40,6 +42,7 @@ my %STATUS_TEXT = (
     200 => 'OK',                 201 => 'Created',
     400 => 'Bad Request',        404 => 'Not Found',
     405 => 'Method Not Allowed', 409 => 'Conflict',
+    410 => 'Gone',               412 => 'Precondition Failed',
     500 => 'Internal Server Error',
 );
 
@@ -63,17 +66,16 @@ sub handle_request {
     defined($REMOTE_USER)       or fail(500, "No login session exists");
     chdir("$BIN_DIR/$DATA_DIR") or fail(500, "Missing user data directory");
     chdir($REMOTE_USER)         or fail(500, "Unknown user '$REMOTE_USER'");
+    mkdir($_) or -d $_  or fail(500, "Can't create '$_' directory")
+        for ($CURRENT_DIR, $DELETED_DIR);
 
     my ($id, $since) = get_request_parameters();
     for ($REQUEST_METHOD) {
-        /^GET$/    && !defined $id && do { list_notes($since); last };
-        /^GET$/                    && do { get_note($id);      last };
-        /^PUT$/    &&  defined $id && do { update_note($id);   last };
-        /^POST$/   &&  defined $id && do { create_note($id);   last };
-        /^DELETE$/ &&  defined $id && do { delete_note($id);   last };
-        fail(400, "$_ needs an 'id' field (in the query string)")
-            if /^(?:PUT|POST|DELETE)$/;
-        fail(405, "Method not allowed", { Allow => "GET, PUT, POST, DELETE" });
+        /^GET$/ && !defined $id && do { list_notes($since); last };
+        /^GET$/                 && do { get_note($id);      last };
+        /^PUT$/ &&  defined $id && do { put_note($id);      last };
+        fail(400, "PUT needs an 'id' field (in the query string)") if /^PUT$/;
+        fail(405, "Method not allowed", { Allow => "GET, PUT" });
     }
 }
 
@@ -151,6 +153,32 @@ sub verify_body {
     }
 }
 
+# Compare two objects. Return true if they are the same (by value), false
+# otherwise.
+sub same {
+    my ($x, $y) = @_;
+    return () if ref($x) ne ref($y);
+    for (ref $x) {
+        /^$/ and
+            return defined($x) == defined($y) && (!defined($x) || $x eq $y);
+        if (/^HASH$/) {
+            return () if keys(%$x) != keys(%$y);
+            for (keys %$x) {
+                return () unless exists($y->{$_}) && same($x->{$_}, $y->{$_});
+            }
+            return 1;
+        }
+        if (/^ARRAY$/) {
+            return () if @$x != @$y;
+            for (0 .. $#$x) {
+                return () unless same($x->[$_], $y->[$_]);
+            }
+            return 1;
+        }
+        return $x == $y;                       # other refs: same referent
+    }
+}
+
 # Call function for each filename in a dir.
 sub loop_dir(&$) {
     my ($func, $dir) = @_;
@@ -165,17 +193,33 @@ sub loop_dir(&$) {
 # List notes. Respond with object with property `list`, the value of which is
 # an unsorted array of objects. Each object contains `id` and `synced`
 # properties. If `since` is specified, only notes with `synced` equal to or
-# newer than `since` are listed.
+# newer than `since` are listed. Deleted notes are not listed.
 sub list_notes {
     my ($since) = @_;
-    my $file_regex = qr/^(($ID_REGEX)\Q$FILE_EXT\E)\z/;
+    my $file_regex = qr/^($ID_REGEX)\Q$FILE_EXT\E\z/;
+
+    # Deleted notes (tombstones).
+    my %deleted;
+    loop_dir {
+        my ($file) = @_;
+        my ($id) = $file =~ $file_regex or return;
+        $deleted{$id} = undef;
+    } $DELETED_DIR;
+
+    # Current notes.
     my @list;
     loop_dir {
-        my ($file, $id) = $_[0] =~ $file_regex or return;
-        push @list, { id => $id, synced => millistat($file) };
-    } '.';
-    @list = grep { ($_->{synced} // 0) >= $since } @list
-        if defined $since;
+        my ($file) = @_;
+        my ($id) = $file =~ $file_regex or return;
+        if (exists $deleted{$id}) {            # cleanup interrupted delete
+            unlink note_path($id);
+            return;
+        }
+        my $synced = millistat("$CURRENT_DIR/$file") // return;
+        return if $synced < ($since // -Inf);
+        push @list, { id => $id, synced => $synced };
+    } $CURRENT_DIR;
+
     reply(200, {
         list => \@list,
         defined($since) ? (since => $since) : (),
@@ -185,42 +229,69 @@ sub list_notes {
 # Return note object.
 sub get_note {
     my ($id) = @_;
-    fail(404, "Note not found") unless -e note_path($id);
-    my $note = read_note($id);
-    reply(200, $note);
+    my $file         = note_path($id);
+    my $deleted_file = note_path($id, $DELETED_DIR);
+    fail(410, "Can't read a deleted note") if -e $deleted_file;
+    if (my $note = read_note($file)) {
+        reply(200, $note);
+    }
+    fail(404, "Note not found");
 }
 
 # Overwrite note with new values ('id' must be same in request URL & body).
-sub update_note {
+# Property 'synced' must be absent for a new note, and must otherwise match the
+# last stored note. To delete a note, remove 'text' property and set 'deleted:
+# true'.
+#
+# CREATE: Request has 'text' (but not 'synced' nor 'deleted').
+# UPDATE: Request has 'text' and 'synced' (but not 'deleted').
+# DELETE: Request has 'deleted' (but not 'text').
+sub put_note {
     my ($id) = @_;
-    my $body = get_request_body($id);
-    fail(404, "Note not found")                      if not -f note_path($id);
-    $body->{synced} = millinow();
-    write_note($body);
-    reply(200, $body);
-}
+    my $note = get_request_body($id);
+    my $will_create  = !exists $note->{synced};
+    my $will_delete  =  exists $note->{deleted};
+    my $file         = note_path($id);
+    my $deleted_file = note_path($id, $DELETED_DIR);
 
-# Create note ('id' must be same in request URL & body).
-sub create_note {
-    my ($id) = @_;
-    my $body = get_request_body($id);
-    fail(409, "Note already exists")                 if -e note_path($id);
-    $body->{synced} = millinow();
-    write_note($body);
-    reply(201, $body, { Location => "?id=$id" });
-}
+    # Note has been deleted (= '410 Gone').
+    if (-e $deleted_file) {
+        fail(410, "Can't re-create a deleted note")       if $will_create;
+        fail(410, "Can't delete an already deleted note") if $will_delete;
+        fail(410, "Can't update a deleted note");
+    }
+    # Note already exists.
+    my $existing = read_note($file);
+    if ($existing) {
+        if ($will_create) {
+            reply(201, $existing, { Location => "?id=$id" })
+                if same({ %$note, synced => $existing->{synced} }, $existing);
+            fail(409, "Can't create an already existing note");
+        }
+        fail(409, "Can't update a note that has been updated by another client")
+            if $note->{synced} ne $existing->{synced};
+    } else {
+        # Note never existed.
+        fail(404, "Can't update a non-existing note") if !$will_create;
+        fail(404, "Can't delete a non-existing note") if  $will_delete;
+    }
+    reply(200, $existing) if same($note, $existing);
 
-# Delete note.
-sub delete_note {
-    my ($id) = @_;
-    fail(404, "Note not found")          unless -f note_path($id);
-    my $body = {
-        id      => $id,
-        deleted => JSON::PP::true,
-        synced  => millinow(),
-    };
-    write_note($body);
-    reply(200, $body);
+    # Always increment 'synced'.
+    my $now = millinow();
+    my $min = $existing ? $existing->{synced} + 1 : $now;
+    $note->{synced} = $now > $min ? $now : $min;
+
+    # Update the stored file.
+    if ($will_delete) {
+        # The note counts as deleted once the tombstone is written.
+        write_note($deleted_file, $note);
+        unlink($file) or warn "Can't remove note file '$file': $!\n";
+    } else {
+        write_note($file, $note);
+    }
+    reply(200, $note) if $existing;
+    reply(201, $note, { Location => "?id=$id" });
 }
 
 ###############################################################################
@@ -263,11 +334,13 @@ sub millitouch {
         or die "millitouch(): Can't set mtime on file '$file': $!";
 }
 
-# Read file, return string.
+# Read file, return string, or undef if file not found.
 sub read_file {
     my ($file) = @_;
-    open(my $fh, '<', $file)
-        or die "Can't open file '$file' for reading: $!\n";
+    open(my $fh, '<', $file) or do {
+        if ($! == 2) { return () }             # 'No such file or directory'
+        die "Can't open file '$file' for reading: $!\n";
+    };
     my $data = do { local $/; <$fh> };
     close($fh) or die "Can't close file '$file' after reading: $!\n";
     return $data;
@@ -282,12 +355,13 @@ sub write_file {
     close($fh) or die "Can't close file '$file' after writing: $!\n"
 }
 
+# Read note file, return undefined if not exists.
 sub read_note {
-    my ($id) = @_;
-    my $path = note_path($id);
-    my $data = read_file($path);
+    my ($file) = @_;
+    my $data = read_file($file);
+    return () unless defined($data);
     my $note = eval { $JSON->decode($data) };
-    die "Corrupt note '$id': Invalid JSON object\n"
+    die "Can't read corrupt note: Invalid JSON object\n"
         if ref($note) ne 'HASH';
     return $note;
 }
@@ -295,16 +369,14 @@ sub read_note {
 # Write note & touch file to reflect 'synced' value.
 # (Body must have 'id' and 'synced' value.)
 sub write_note {
-    my ($body) = @_;
-    my $path = note_path($body->{id});
-    my $temp = "$path.$$.tmp";
-    write_file($temp, $JSON->encode($body));
-    millitouch($temp, $body->{synced});
-    rename($temp, $path) or do {
+    my ($file, $note) = @_;
+    my $temp = "$file.$$.tmp";
+    write_file($temp, $JSON->encode($note));
+    millitouch($temp, $note->{synced});
+    rename($temp, $file) or do {
         unlink($temp);
         die "Can't rename file '$temp': $!";
     };
-    return 1;
 }
 
 # Read request body.
@@ -316,17 +388,24 @@ sub get_request_body {
     my $body = eval { $JSON->decode($raw) };
     fail(400, "Not a valid JSON object (in the request body)")
         if $@ or ref($body) ne 'HASH';
+    fail(400, "Fields 'text' and 'deleted' can't be used at the same time " .
+         "(in the request body)")
+        if exists $body->{text} and exists $body->{deleted};
     verify_body(
         $body, 'request body',
-        $REQUEST_METHOD eq 'PUT' ? qw/id text created updated synced/ :
-                                   qw/id text created updated/);
+        exists $body->{deleted} ? qw/id deleted created updated synced/ :
+        exists $body->{synced}  ? qw/id text    created updated synced/ :
+                                  qw/id text    created updated       /);
     fail(400, "Field 'id' must have the same value " .
          "in the request body and the query string")
         if $body->{id} ne $id;
     return $body;
 }
 
-sub note_path { shift() . $FILE_EXT }
+sub note_path {
+    my ($id, $dir) = @_;
+    return ($dir // $CURRENT_DIR) . "/" . $id . $FILE_EXT;
+}
 
 sub fail {
     my ($status, $message, $header) = @_;
@@ -348,6 +427,7 @@ sub reply {
         if exists $body->{synced};
     print "\r\n";
     print $JSON->encode($body) if defined $body;
+    exit;
 }
 
 #EOF

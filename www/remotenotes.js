@@ -97,11 +97,9 @@ function mustHave(obj) {
 /** Main Object **************************************************************/
 
 export default {
-  create: async note  => request('POST',   mustHave({ id: note?.id }), note),
-  get   : async id    => request('GET',    mustHave({ id           })),
-  update: async note  => request('PUT',    mustHave({ id: note?.id }), note),
-  delete: async id    => request('DELETE', mustHave({ id           })),
-  list  : async since => request('GET',             { since        }).catch(
+  pull: async id    => request('GET', mustHave({ id           })),
+  push: async note  => request('PUT', mustHave({ id: note?.id }), note),
+  list: async since => request('GET',          { since        }).catch(
     err => {
       throw new SyncError("Can't list notes on server", { cause: err })
     }),

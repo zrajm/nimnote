@@ -138,7 +138,7 @@ async function populateNoteMenu() {
 // Fetch the remote note and store it locally,
 // or delete locally if tombstone was fetched.
 async function pull(id) {
-  const remoteNote = await remoteNotes.get(id)
+  const remoteNote = await remoteNotes.pull(id)
   console.log(`pulled: ${id}`)
   if (remoteNote.deleted) { return localNotes.delete(id) }
   return localNotes.set(remoteNote)
@@ -146,9 +146,7 @@ async function pull(id) {
 
 // Push local note (minus `dirty`) & store reply (has new `synced`).
 async function push({ dirty, ...note }) {
-  const remoteNote = note.synced
-    ? await remoteNotes.update(note)
-    : await remoteNotes.create(note)
+  const remoteNote = await remoteNotes.push(note)
   console.log(`pushed: ${note.id}`)
   return localNotes.set(remoteNote, note.updated)
 }
