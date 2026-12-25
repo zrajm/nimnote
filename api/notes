@@ -131,7 +131,10 @@ sub verify_body {
             die "is missing\n" unless defined $note->{$prop};
             $verify_property_value{$prop}($note->{$prop});
             1;
-        } or fail(400, "Property '$prop' $@ (in request body)");
+        } or do {
+            chomp(my $msg = $@);
+            fail(400, "Property '$prop' $msg (in request body)");
+        };
     }
     for my $prop (sort keys %$note) {
         exists $verify_property_value{$prop}
