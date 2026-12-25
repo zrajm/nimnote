@@ -24,6 +24,7 @@ my $DATA_DIR   = '../data';
 my $FILE_EXT   = '.json';                      # file ext used in data dir
 my $USER_REGEX = qr/[a-z][a-z0-9-]{1,30}/;     # basic auth username
 my $ID_REGEX   = qr/[a-zA-Z0-9_-]{12}/;
+my $MAX_STRSIZE = 10 * 1024 * 1024;            # 10MiB
 
 # Get settings from environment & clear it.
 my $QUERY_STRING   =  $ENV{QUERY_STRING};
@@ -112,7 +113,9 @@ sub verify_boolean {
 }
 sub verify_text {
     my ($x) = @_;
-    die "has too many characters\n" if bytes::length($x) >= 10 * 1024 * 1024;
+    die "must be a string\n"
+        unless B::svref_2object(\$x)->FLAGS & B::SVp_POK;
+    die "has too many characters\n" if bytes::length($x) >= $MAX_STRSIZE;
 }
 
 sub verify_body {
@@ -283,7 +286,10 @@ sub read_note {
     my ($id) = @_;
     my $path = note_path($id);
     my $data = read_file($path);
-    return eval { $JSON->decode($data) };
+    my $note = eval { $JSON->decode($data) };
+    die "Corrupt note '$id': Invalid JSON object\n"
+        if ref($note) ne 'HASH';
+    return $note;
 }
 
 # Write note & touch file to reflect 'synced' value.
