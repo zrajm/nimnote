@@ -28,6 +28,7 @@ my $USER_REGEX = qr/[a-z][a-z0-9-]{1,30}/;     # basic auth username
 my $ID_REGEX   = qr/[a-zA-Z0-9_-]{12}/;
 my $MAX_STRSIZE = 10 * 1024 * 1024;            # 10MiB
 my $DAY         = 24 * 60 * 60 * 1000;
+my $PRUNE_AFTER = 90 * $DAY;                   # 90 days in ms
 
 # Get settings from environment & clear it.
 my $QUERY_STRING   =  $ENV{QUERY_STRING};
@@ -193,23 +194,30 @@ sub loop_dir(&$) {
 
 # List notes. The response always contain the following fields:
 #
-# + partial: True if `since` was given, false otherwise.
+# + partial: True if `since` was given and new enough, false otherwise.
 # + next: Timestamp suitable for use as `since` in next invocation.
 # + list: An array of `{ id => ..., synced => ... }` objects, one for each
 #   note, sorted (newest first).
 #
-# If `since` is specified, then a few more fields are returned in the
-# response, and only notes which has been synced after `since` are listed:
+# If `since` is specified, AND recent enough, then a few more fields are
+# returned in the response, and only notes which has been synced after `since`
+# are listed:
 #
 # + since: Timestamp, the argument `since` returned.
 # + deleted: An array (same format as `list`) listing notes deleted after
 #   `since`.
+#
+# NOTA BENE: If `since` is too old (predating the point at which deleted notes
+# have been removed from the server), then the response will be the same as if
+# `since` was not given at all. Client must be prepared to handle this.
 #
 # Without `since`, `partial: false`, `deleted` is not returned, and unmentioned
 # notes should be deleted on the client. With `since`, `partial: true` and only
 # notes seen in `deleted` should be deleted.
 sub list_notes {
     my ($since) = @_;
+    my $cutoff = millinow() - $PRUNE_AFTER;
+    $since = () if ($since // -Inf) < $cutoff;
 
     # 'next' = newest of: yesterday's midnight or 'since'
     # (from here on, it is only made newer).
@@ -223,6 +231,14 @@ sub list_notes {
         my ($file) = @_;
         my ($id) = $file =~ $file_regex or return;
         my $synced = defined($since) ? millistat("$DELETED_DIR/$file") : ();
+        # Remove remaining junk file in `current/` before file in `deleted/`
+        # (or note will come back to life).
+        if (($synced // "Inf") < $cutoff) {
+            if (unlink(note_path($id)) or $! == 2) {    # 2 = ENOENT
+                unlink note_path($id, $DELETED_DIR);
+            }
+            $synced = ();              # don't report it
+        }
         $next = $synced if ($synced // -Inf) > $next;
         $deleted{$id} = $synced;
     } $DELETED_DIR;
