@@ -151,6 +151,14 @@ sub verify_body {
     }
 }
 
+# Call function for each filename in a dir.
+sub loop_dir(&$) {
+    my ($func, $dir) = @_;
+    local $_;
+    opendir(my $dh, $dir) or die "Can't open dir '$dir' for reading: $!\n";
+    $func->($_) while readdir($dh);
+    closedir($dh) or die "Can't close dir '$dir' after reading: $!\n";
+}
 
 ###############################################################################
 
@@ -161,12 +169,11 @@ sub verify_body {
 sub list_notes {
     my ($since) = @_;
     my $file_regex = qr/^(($ID_REGEX)\Q$FILE_EXT\E)\z/;
-    my @list = map {
-        my ($file, $id) = /$file_regex/;
-        defined($id)
-            ? { id => $id, synced => millistat($file) }
-            : ();
-    } read_dir('.');
+    my @list;
+    loop_dir {
+        my ($file, $id) = $_[0] =~ $file_regex or return;
+        push @list, { id => $id, synced => millistat($file) };
+    } '.';
     @list = grep { ($_->{synced} // 0) >= $since } @list
         if defined $since;
     reply(200, {
@@ -254,15 +261,6 @@ sub millitouch {
     my $t = $ms / 1000;              # ms -> fractional epoch seconds
     Time::HiRes::utime($t, $t, $file)
         or die "millitouch(): Can't set mtime on file '$file': $!";
-}
-
-# Get list of files in a directory.
-sub read_dir {
-    my ($dir) = @_;
-    opendir(my $dh, $dir) or die "Can't open dir '$dir' for reading: $!\n";
-    my @list = readdir($dh);
-    closedir($dh) or die "Can't close dir '$dir' after reading: $!\n";
-    return @list;
 }
 
 # Read file, return string.
