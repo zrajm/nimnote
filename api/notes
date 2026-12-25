@@ -53,7 +53,8 @@ eval { handle_request(); 1 } or do {
             message    => $body,
         };
     }
-    reply($body->{status}, $body);
+    my $header = delete $body->{header} // {};
+    reply($body->{status}, $body, $header);
 };
 
 ###############################################################################
@@ -70,7 +71,9 @@ sub handle_request {
         /^PUT$/    &&  defined $id && do { update_note($id);   last };
         /^POST$/   &&  defined $id && do { create_note($id);   last };
         /^DELETE$/ &&  defined $id && do { delete_note($id);   last };
-        fail(405, "Invalid method + query parameter combination");
+        fail(400, "$_ needs an 'id' field (in the query string)")
+            if /^(?:PUT|POST|DELETE)$/;
+        fail(405, "Method not allowed", { Allow => "GET, PUT, POST, DELETE" });
     }
 }
 
@@ -81,35 +84,38 @@ sub get_request_parameters {
     return () unless defined $QUERY_STRING && length $QUERY_STRING;
     my %param;
     for my $pair (split(/&/, $QUERY_STRING, -1)) {
-        my ($key, $value) = $pair =~ /^(id|since)=([^&]*)\z/
-            or fail(400, "Only parameters 'id' and 'since' are allowed");
-        fail(400, "Parameter '$key' may only be given once")
+        my ($key, $value) = split(/=/, $pair, 2);
+        fail(400, "Field '$key' may only be used once (in the query string)")
             if exists($param{$key});
         $param{$key} = $value;
     }
-    fail(400, "Parameter 'since' must be integer")
-        if exists($param{since}) && $param{since} !~ /^-?\d+\z/;
-    fail(400, "Parameter 'id' must be 12 character url-safe base64")
-        if defined($param{id}) && $param{id} !~ /^$ID_REGEX\z/;
-    fail(400, "Parameters 'id' and 'since' can't be combined")
-        if defined($param{id}) and defined($param{since});
+    fail(400, "Fields 'id' and 'since' can't be used at the same time " .
+         "(in the query string)")
+        if exists $param{id} and exists $param{since};
+    verify_body(\%param, 'query string', exists $param{id} ? 'id' : 'since');
     return @param{qw/id since/};
 }
 
 sub verify_integer {
     my ($x) = @_;
     my $f = B::svref_2object(\$x)->FLAGS;
-    die "must be an integer\n"
+    die "must contain a valid integer\n"
         if (!($f & (B::SVp_IOK | B::SVp_NOK)) or ($f & B::SVp_POK)
             or $x != int($x));
 }
+sub verify_integer_string {
+    my ($x) = @_;
+    die "must contain a valid integer\n"
+        if ($x // '') !~ /^(?:0|-?[1-9]\d*)\z/;
+}
 sub verify_id_string {
     my ($x) = @_;
-    die "must be note ID string" if $x !~ /^[a-zA-Z0-9_-]{12}\z/;
+    die "must contain a valid note ID\n" if $x !~ /^[a-zA-Z0-9_-]{12}\z/;
 }
-sub verify_boolean {
+sub verify_true {
     my ($x) = @_;
-    die "must be true/false\n" unless JSON::PP::is_bool($x);
+    die "must be 'true' or unset\n"
+        unless JSON::PP::is_bool($x) && $x;
 }
 sub verify_text {
     my ($x) = @_;
@@ -119,29 +125,29 @@ sub verify_text {
 }
 
 sub verify_body {
-    my ($note, @unused) = @_;
+    my ($note, $context, @prop) = @_;
     my %verify_property_value = (
         id      => \&verify_id_string,
+        since   => \&verify_integer_string,
         synced  => \&verify_integer,
         created => \&verify_integer,
         updated => \&verify_integer,
-        deleted => \&verify_boolean,
+        deleted => \&verify_true,
         text    => \&verify_text,
     );
-    delete $verify_property_value{$_} for @unused;
-    for my $prop (sort keys %verify_property_value) {
+    for my $prop (sort keys %$note) {
+        fail(400, "Invalid field name '$prop' (in the $context)")
+            unless grep { $_ eq $prop } @prop;
+    }
+    for my $prop (@prop) {
         eval {
             die "is missing\n" unless defined $note->{$prop};
             $verify_property_value{$prop}($note->{$prop});
             1;
         } or do {
             chomp(my $msg = $@);
-            fail(400, "Property '$prop' $msg (in request body)");
+            fail(400, "Field '$prop' $msg (in the $context)");
         };
-    }
-    for my $prop (sort keys %$note) {
-        exists $verify_property_value{$prop}
-            or fail(400, "Unknown property name '$prop' (in request body)")
     }
 }
 
@@ -180,9 +186,7 @@ sub get_note {
 # Overwrite note with new values ('id' must be same in request URL & body).
 sub update_note {
     my ($id) = @_;
-    my $body = read_body();
-    verify_body($body, qw/deleted/);
-    fail(400, "Body & URL 'id' values must be same") if $body->{id} ne $id;
+    my $body = get_request_body($id);
     fail(404, "Note not found")                      if not -f note_path($id);
     $body->{synced} = millinow();
     write_note($body);
@@ -192,9 +196,7 @@ sub update_note {
 # Create note ('id' must be same in request URL & body).
 sub create_note {
     my ($id) = @_;
-    my $body = read_body();
-    verify_body($body, qw/deleted synced/);
-    fail(400, "Body & URL 'id' values must be same") if $id ne $body->{id};
+    my $body = get_request_body($id);
     fail(409, "Note already exists")                 if -e note_path($id);
     $body->{synced} = millinow();
     write_note($body);
@@ -307,24 +309,34 @@ sub write_note {
     return 1;
 }
 
-sub read_body {
+# Read request body.
+sub get_request_body {
+    my ($id) = @_;
     my $length = $CONTENT_LENGTH;
     fail(400, "Request body is required") unless $length > 0;
     read(STDIN, my $raw, $length);
     my $body = eval { $JSON->decode($raw) };
-    fail(400, "Request body must contain valid JSON object")
+    fail(400, "Not a valid JSON object (in the request body)")
         if $@ or ref($body) ne 'HASH';
+    verify_body(
+        $body, 'request body',
+        $REQUEST_METHOD eq 'PUT' ? qw/id text created updated synced/ :
+                                   qw/id text created updated/);
+    fail(400, "Field 'id' must have the same value " .
+         "in the request body and the query string")
+        if $body->{id} ne $id;
     return $body;
 }
 
 sub note_path { shift() . $FILE_EXT }
 
 sub fail {
-    my ($status, $message) = @_;
+    my ($status, $message, $header) = @_;
     die({
         status     => $status,
         statusText => $STATUS_TEXT{$status} // '',
         message    => $message,
+        header     => $header,
     });
 }
 
