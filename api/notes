@@ -7,16 +7,17 @@ use v5.14;     # for locale sorting and "unicode_strings" feature
 use strict;    # quote strings, declare variables
 use warnings;  # on by default
 use warnings  qw(FATAL utf8);            # fatalize encoding glitches
-use open      qw(:std :encoding(utf-8)); # undeclared streams in UTF-8
 use charnames qw(:full :short);          # unneeded in v5.16
+
+# Encoding & decoding of UTF-8 is handled by JSON::PP,
+# hence all streams are raw bytes, except STDERR (= server log).
+use open IO => ':raw', ':std';           # undeclared streams = raw bytes
+binmode STDERR, ':encoding(UTF-8)';      # server log is UTF-8
 
 use JSON::PP ();
 use Time::HiRes ();
 use B ();
 use bytes ();
-
-binmode STDIN,  ':raw';
-binmode STDOUT, ':raw';
 
 # Settings.
 my $DATA_DIR   = '../data';
@@ -259,7 +260,7 @@ sub read_dir {
 # Read file, return string.
 sub read_file {
     my ($file) = @_;
-    open(my $fh, '<:encoding(UTF-8)', $file)
+    open(my $fh, '<', $file)
         or die "Can't open file '$file' for reading: $!\n";
     my $data = do { local $/; <$fh> };
     close($fh) or die "Can't close file '$file' after reading: $!\n";
@@ -269,7 +270,7 @@ sub read_file {
 # Write string to file.
 sub write_file {
     my ($file, $data) = @_;
-    open(my $fh, '>:encoding(UTF-8)', $file)
+    open(my $fh, '>', $file)
         or die "Can't open file '$file' for writing: $!\n";
     print $fh $data;
     close($fh) or die "Can't close file '$file' after writing: $!\n"

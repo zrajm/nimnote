@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [77/77] DONE
+* [80/80] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -329,6 +329,51 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    CLOSED: [2026-12-22 Tue 08:42]
    When navigating, switching between view and edit modes are considered history
    events, as well as clicking links to other notes or hash links within a note.
+** DONE Fix mojibake bug (double UTF-8 encoding of notes)
+   CLOSED: [2026-12-25 Fri 04:24]
+** DONE Use a 'standard preamble' suitable CGI
+   CLOSED: [2026-12-25 Fri 04:24]
+   Ideally all input/output layers used should be declared up front in the
+   program preamble, and then not be mentioned in individual open()s.
+
+   The standard input/output and file I/O should all deal in raw bytes, because
+   the JSON module handles encoding/decoding of UTF-8.
+
+   ----------------------------------------
+   use open IO => ':raw', ':std';       # bytes everywhere, incl. STDIN/OUT/ERR
+   binmode STDERR, ':encoding(UTF-8)';  # server log
+   ----------------------------------------
+* [0/7] Backend
+** TODO Keep list of files in a file
+   That is, the `list()` response could be kept in a `current.json` and
+   `deleted.json` which contains the whole server response. These would only
+   need updating when a note is created/deleted.
+** TODO Merge create/update/delete
+   200 OK -- note updated or deleted
+   201 Created -- new note created
+   400 Bad Request -- invalid JSON
+
+   404 Not Found -- on get/delete/update a note that doesn't exist
+
+   409 Conflict -- Repeated update with an earlier 'synced' value, but
+   different text than that previous request (idempotent request, except it
+   failed)
+
+   410 Gone -- attempted to get deleted note
+   412 Precondition Failed -- bad 'synced' value
+   422 Unprocessable Entity -- valid JSON but missing (or unexpected) field
+
+   Error body: Using a standard format like RFC 9457 Problem Details (with
+   `application/problem+json`) is a best practice that helps clients understand
+   and fix the error.
+** TODO Full listing
+   With any locks needed?
+** TODO Partial listing (with 'since')
+** TODO History saving
+** TODO Chaining notes ('syncid' instead of 'synced')
+** TODO Use Perl taint mode
+   Should use '#!/usr/bin/perl -T', and make sure that the %ENV cleaning is
+   okay.
 * [0/6] Multi-pane
 ** TODO Make panes resizable
    Make panes resizable, just like the note menu. Also retain size when
@@ -484,6 +529,12 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 ** TODO Garbage collection of tombstones
    Past some certain timeout (a couple of weeks?) a full re-sync should be
    required. (So that the server can get rid of old tombstones.)
+
+   When this is done, API list_notes() should probably read all of 'deleted/'
+   into a hash first, so that listing notes do not have to stat all files twice
+   (both in 'current/' and in 'deleted/').---This, because 'current/' is
+   expected to grow very large over time, while older entries from 'deleted/'
+   will be pruned (and only retained in 'history/').
 ** TODO Change file layout
    The following schema allows storage of note history, separate directories
    'current' and 'deleted' notes (list with `since` parameter requires scanning
@@ -796,4 +847,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    + Providing 'deleted: false' should fail.
    + Providing 'text' larger than 10MB should fail.
      etc.
+* [0/1] Docs
+** TODO Web server config for disabling locales
+   This entails setting `LC_ALL=C` in the web server config.
 * EOF
