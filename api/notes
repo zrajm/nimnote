@@ -27,6 +27,7 @@ my $FILE_EXT   = '.json';                      # file ext used in data dir
 my $USER_REGEX = qr/[a-z][a-z0-9-]{1,30}/;     # basic auth username
 my $ID_REGEX   = qr/[a-zA-Z0-9_-]{12}/;
 my $MAX_STRSIZE = 10 * 1024 * 1024;            # 10MiB
+my $DAY         = 24 * 60 * 60 * 1000;
 
 # Get settings from environment & clear it.
 my $QUERY_STRING   =  $ENV{QUERY_STRING};
@@ -190,20 +191,40 @@ sub loop_dir(&$) {
 
 ###############################################################################
 
-# List notes. Respond with object with property `list`, the value of which is
-# an unsorted array of objects. Each object contains `id` and `synced`
-# properties. If `since` is specified, only notes with `synced` equal to or
-# newer than `since` are listed. Deleted notes are not listed.
+# List notes. The response always contain the following fields:
+#
+# + partial: True if `since` was given, false otherwise.
+# + next: Timestamp suitable for use as `since` in next invocation.
+# + list: An array of `{ id => ..., synced => ... }` objects, one for each
+#   note, sorted (newest first).
+#
+# If `since` is specified, then a few more fields are returned in the
+# response, and only notes which has been synced after `since` are listed:
+#
+# + since: Timestamp, the argument `since` returned.
+# + deleted: An array (same format as `list`) listing notes deleted after
+#   `since`.
+#
+# Without `since`, `partial: false`, `deleted` is not returned, and unmentioned
+# notes should be deleted on the client. With `since`, `partial: true` and only
+# notes seen in `deleted` should be deleted.
 sub list_notes {
     my ($since) = @_;
+
+    # 'next' = newest of: yesterday's midnight or 'since'
+    # (from here on, it is only made newer).
+    my $floor = (int(millinow() / $DAY) - 1) * $DAY;    # midnight UTC
+    my $next  = ($since // -Inf) > $floor ? $since + 0 : $floor;
     my $file_regex = qr/^($ID_REGEX)\Q$FILE_EXT\E\z/;
 
-    # Deleted notes (tombstones).
+    # Deleted notes (tombstones). -- Only stat if 'since' is used.
     my %deleted;
     loop_dir {
         my ($file) = @_;
         my ($id) = $file =~ $file_regex or return;
-        $deleted{$id} = undef;
+        my $synced = defined($since) ? millistat("$DELETED_DIR/$file") : ();
+        $next = $synced if ($synced // -Inf) > $next;
+        $deleted{$id} = $synced;
     } $DELETED_DIR;
 
     # Current notes.
@@ -216,13 +237,21 @@ sub list_notes {
             return;
         }
         my $synced = millistat("$CURRENT_DIR/$file") // return;
-        return if $synced < ($since // -Inf);
+        $next = $synced if $synced >  $next;
+        return          if $synced < ($since // -Inf);
         push @list, { id => $id, synced => $synced };
     } $CURRENT_DIR;
+    @list = sort { $b->{synced} <=> $a->{synced} } @list;
 
     reply(200, {
+        next => $next,
         list => \@list,
-        defined($since) ? (since => $since) : (),
+        !defined($since) ? () : (since => $since + 0, deleted => [
+            sort { $b->{synced} <=> $a->{synced} } map {
+                defined($deleted{$_}) && $deleted{$_} >= $since
+                    ? { id => $_, synced => $deleted{$_} } : ();
+            } keys %deleted ]),
+        partial => defined($since) ? JSON::PP::true : JSON::PP::false,
     });
 }
 
