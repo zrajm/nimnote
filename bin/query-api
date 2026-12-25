@@ -1,0 +1,204 @@
+#!/bin/dash
+# Usage: query-api [OPTION]...
+# Run CGI script to test query (via shell).
+#
+# Options:
+#   (GET|POST|PUT|PATCH|DELETE|OPTIONS)
+#                       Specify HTTP method (last wins, default: GET)
+#   NAME:VALUE          JSON payload field NAME and VALUE (type autodetected)
+#   NAME:@FILE          JSON payload field with NAME and with value from FILE
+#   NAME=VALUE          Query field NAME and VALUE
+#   -n, --dry-run       Parse options, show results but don't run
+#   -h, --help          Display this help and exit
+#   -u, --user=USER     Specify remote user (default: $USER)
+#   -V, --version       Display version information and exit
+#
+# Request body fields 'updated', 'created' and 'id', and query field 'id' are
+# automatically set if possible. Body fields are only set when a non-GET method
+# is used (as GET doesn't allow a request body). Use of either 'id:...' or
+# 'id=...' will set the other value. 'updated' and 'created' are set to the
+# current time ('created' only when creating a note).
+#
+#    Fetch : [GET]  [id|since]
+#    Create:  POST   id text           [[updated] created]
+#    Update:  PUT    id text    synced  [updated] created
+#    Delete:  DELETE id deleted synced  [updated] created
+#
+# To get a timestamp for the current time use `date +%s%3N`.
+
+# Status: 200 OK
+# Content-Type: application/json
+# Cache-Control: no-cache
+# Last-Modified: Fri, 03 Dec 2010 21:26:21 GMT
+#
+# {
+#     "created": 1167204938571,
+#     "id":      "_S1AbpgYh5QG",
+#     "synced":  1291411581500,
+#     "text":    "...",
+#     "updated": 1291411540000
+# }
+
+###############################################################################
+
+AUTHOR="zrajm <zrajm@klingonska.org>"
+VERSION=1.0.0                                         # https://semver.org/
+VERSION_DATE='25 December 2026'
+CREATED_DATE='25 December 2026' # never change!
+
+set -e
+
+###############################################################################
+## Informational Functions
+
+# Output first comment block in source.
+help() {
+    local C='' # found comment?
+    while read -r X; do case "$X" in
+        '#!'*) continue ;;                       # ignore '#!' lines
+        '#'*) C=1; X="${X#\#}"; echo "${X# }" ;; # strip leading '#' or '# '
+        *) if [ -n "$C" ]; then break; fi ;;     # abort on 1st non-'#' line
+    esac; done <"$0"
+    exit 0
+}
+
+version() {
+    local YEARS="${CREATED_DATE##* }" END_YEAR="${VERSION_DATE##* }"
+    if [ "$YEARS" -ne "$END_YEAR" ]; then YEARS="$YEARS-$END_YEAR"; fi
+    echo "${0##*/} (zrajm utils) $VERSION ($VERSION_DATE)" \
+         "Copyright (C) $YEARS $AUTHOR" \
+         "License: GNU GPLv2 <https://gnu.org/licenses/gpl-2.0.html>." \
+         "This is free software: You are free to change and redistribute it."
+    exit 0
+}
+
+###############################################################################
+## Helper functions
+
+echo() { printf '%s\n' "$@"; }                 # safe 'echo'
+warn() { echo "$@" >&2; }
+die() {
+    case "$1" in                               # prefix with program name
+        "${0##*/}"*) :;; *) set -- "${0##*/}: $@"; esac
+    case "$1" in                               # add tips if ending in '.'
+        *.) local x="${1%.}"; shift
+            set -- "$x" "$@" "(See '${0##*/} --help' for more information.)"
+    esac
+    warn "$@"; exit 255
+}
+
+###############################################################################
+## Main
+
+# Options
+method=GET                                     # HTTP method
+user="$USER"                                   # remote user
+dry_run=''                                     # 1 = dry run, '' = for real
+query=''                                       # query string
+template=''                                    # JSON template
+updated=''                                     # haven't gotten 'updated:' arg
+created=''                                     # haven't gotten 'created:' arg
+synced=''                                      # haven't gotten 'synced:' arg
+id_body=''                                     # haven't gotten 'id:' arg
+id_query=''                                    # haven't gotten 'id=' arg
+
+# Internals
+cmd="${0%/*}/../api/notes"                     # CGI script to run
+wipe=1                                         # clear $@
+nl='
+'
+tab='	'
+
+for arg; do
+    [ -n "$wipe" ] && set --; wipe=''          # clear $@ (on 1st loop)
+    case "$arg" in
+        GET|POST|PUT|PATCH|DELETE|OPTIONS)     # HTTP method
+                      method="$arg"    ;;
+        -n|--dry-run) dry_run=1        ;;      # -n, --dry-run
+        -h|--help)    help             ;;      # -h, --help
+        --user=*)     user="${arg#*=}" ;;      # --user=USER
+        -u*)          user="${arg#-u}" ;;      # -uUSER
+        -V|--version) version          ;;      # -V, --version
+        *=*)                                   # NAME=VALUE (query field)
+            name="${arg%%=*}" value="${arg#*=}"
+            case "$name" in id) id_query="$value"; esac
+            [ -n "$query" ] && query="$query&"
+            query="$query$name=$value" ;;
+        *:*)                                   # NAME:VALUE (JSON field)
+            name="${arg%%:*}" value="${arg#*:}"
+            case "$name" in
+                updated) updated=1        ;;
+                created) created=1        ;;
+                synced)  synced=1         ;;
+                id)      id_body="$value" ;;
+            esac
+            case "$value" in
+                '@'*)              type=file    ;;
+                true|false)        type=boolean ;;
+                [!0-9-]*|*[!0-9]*) type=alpha   ;; # contain any non-number
+                *)                 type=number  ;; # anything else
+            esac
+            case "$type" in
+                file)           set -- "$@" --rawfile "$name" "${value#@}" ;;
+                alpha)          set -- "$@" --arg     "$name" "$value" ;;
+                number|boolean) set -- "$@" --argjson "$name" "$value" ;;
+            esac
+            [ -n "$template" ] && template="$template,"
+            template="$template$name:\$$name" ;;
+        -*) die "Unknown option '$arg'." ;;
+        *)  die "Unknown argument '$arg'." ;;
+    esac
+done
+
+# If method isn't GET, then add 'updated' option (if unset).
+if [ "$method" != 'GET' ] && [ -z "$updated" ]; then
+    milliepoch="$(date +%s%3N)"
+    [ -n "$template" ] && template="$template,"
+    template="${template}updated:\$updated"
+    set -- "$@" --argjson "updated" "$milliepoch"
+    # If 'synced' isn't set, then add 'created' too (if unset).
+    if [ -z "$created" ] && [ -z "$synced" ]; then
+        [ -n "$template" ] && template="$template,"
+        template="${template}created:\$created"
+        set -- "$@" --argjson "created" "$milliepoch"
+    fi
+    # Add missing 'id' to body (if query 'id' is set).
+    if [ -z "$id_body" ] && [ -n "$id_query" ]; then
+        [ -n "$template" ] && template="$template,"
+        template="${template}id:\$id"
+        set -- "$@" --arg "id" "$id_query"
+    fi
+    # Add missing 'id' to query (if body 'id' is set).
+    if [ -z "$id_query" ] && [ -n "$id_body" ]; then
+        query="${query}id=$id_body"
+    fi
+fi
+
+command -v jq >/dev/null 2>&1 ||
+    die "Command 'jq' is required for ${0##*/} to work" \
+        "(Use 'apt install jq' to install on Debian/Ubuntu.)"
+
+[ "$method" = GET ] && [ -n "$template" ] &&
+    die "NAME:VALUE body fields can't be used with GET method" \
+        "(Maybe a NAME=VALUE query field is what you want?)"
+
+# Option -n/--dry-run used.
+if [ -n "$dry_run" ]; then
+    echo "USER   : $user"
+    echo "METHOD : $method"
+    [ -n "$query" ] && echo "QUERY  : ?$query"
+    printf '%s' 'PAYLOAD: '
+    jq -n "$@" "{$template}"
+    exit 0
+fi
+
+# Do the actual query.
+payload="$(jq -cn "$@" "{$template}")"
+printf '%s' "$payload" |         \
+    CONTENT_LENGTH="${#payload}" \
+    REMOTE_USER="$user"          \
+    REQUEST_METHOD="$method"     \
+    QUERY_STRING="$query"        \
+    "$cmd"
+
+#EOF
