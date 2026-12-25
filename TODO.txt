@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [80/80] DONE
+* [84/84] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -343,12 +343,8 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    use open IO => ':raw', ':std';       # bytes everywhere, incl. STDIN/OUT/ERR
    binmode STDERR, ':encoding(UTF-8)';  # server log
    ----------------------------------------
-* [0/7] Backend
-** TODO Keep list of files in a file
-   That is, the `list()` response could be kept in a `current.json` and
-   `deleted.json` which contains the whole server response. These would only
-   need updating when a note is created/deleted.
-** TODO Merge create/update/delete
+** DONE Merge create/update/delete
+   CLOSED: [2026-12-25 Fri 12:49]
    200 OK -- note updated or deleted
    201 Created -- new note created
    400 Bad Request -- invalid JSON
@@ -366,10 +362,34 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    Error body: Using a standard format like RFC 9457 Problem Details (with
    `application/problem+json`) is a best practice that helps clients understand
    and fix the error.
-** TODO Full listing
-   With any locks needed?
-** TODO Partial listing (with 'since')
+** DONE Change file layout
+   CLOSED: [2026-12-25 Fri 12:49]
+   File structure now looks like this:
+   ----------------------------------------
+   data/USER/
+     .lock                (lockfile)
+     current/ID.json      (live notes)
+     deleted/ID.json      (note tombstones)
+   ----------------------------------------
+** DONE Partial listing (with 'since')
+   CLOSED: [2026-12-25 Fri 13:21]
+** DONE Add file/note locking (with timeout)
+   CLOSED: [2026-12-25 Fri 22:43]
+   Single lock file. Only one file can be written at a time, but any number of
+   simultaneous reads (including reading the directory) are possible.
+   (See [[./concepts/locks.md]].)
+* [0/9] Backend
+** TODO Make sync work in frontend
+** TODO Make partial sync work in frontend
 ** TODO History saving
+   Will update file structure to look something like this:
+   ----------------------------------------
+   data/USER/
+     .lock                                               (lockfile)
+     current/ID.json      -> ../history/ID/SYNCED.json   (live notes)
+     deleted/ID.json      -> ../history/ID/SYNCED.json   (note tombstones)
+     history/ID/SYNCED.json                              (immutable)
+   ----------------------------------------
 ** TODO Chaining notes ('syncid' instead of 'synced')
 ** TODO Use Perl taint mode
    Should use '#!/usr/bin/perl -T', and make sure that the %ENV cleaning is
@@ -535,21 +555,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    (both in 'current/' and in 'deleted/').---This, because 'current/' is
    expected to grow very large over time, while older entries from 'deleted/'
    will be pruned (and only retained in 'history/').
-** TODO Change file layout
-   The following schema allows storage of note history, separate directories
-   'current' and 'deleted' notes (list with `since` parameter requires scanning
-   of both deleted and current, while list without the `since` parameter does
-   not have to scan the deleted notes).
-
-   ----------------------------------------
-   data/$USER/
-     current/<id>.json      -> ../history/<id>/<synced>.json   (live)
-     deleted/<id>.json      -> ../history/<id>/<synced>.json   (tombstone)
-     history/<id>/<synced>.json                                (immutable)
-     locks/<id>.lock                                           (flock target)
-   ----------------------------------------
-** TODO Implement file locking
-   (See [[./concepts/locks.md]].)
 ** TODO Sync SKETCHES
   > Tombstones in separate dir (so delete/create/update_note can easily see if
     note is deleted)

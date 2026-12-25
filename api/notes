@@ -18,17 +18,21 @@ use JSON::PP ();
 use Time::HiRes ();
 use B ();
 use bytes ();
+use Fcntl qw(:flock);
 
 # Settings.
 my $DATA_DIR   = '../data';
 my $CURRENT_DIR = 'current';                   # live notes
 my $DELETED_DIR = 'deleted';                   # tombstones
+my $LOCK_FILE   = '.lock';                     # one per user
 my $FILE_EXT   = '.json';                      # file ext used in data dir
 my $USER_REGEX = qr/[a-z][a-z0-9-]{1,30}/;     # basic auth username
 my $ID_REGEX   = qr/[a-zA-Z0-9_-]{12}/;
 my $MAX_STRSIZE = 10 * 1024 * 1024;            # 10MiB
 my $DAY         = 24 * 60 * 60 * 1000;
 my $PRUNE_AFTER = 90 * $DAY;                   # 90 days in ms
+my $LOCK_TIMEOUT = 5;                          # seconds
+my $lock_fh;                                   # holds the lock while open
 
 # Get settings from environment & clear it.
 my $QUERY_STRING   =  $ENV{QUERY_STRING};
@@ -46,6 +50,7 @@ my %STATUS_TEXT = (
     405 => 'Method Not Allowed', 409 => 'Conflict',
     410 => 'Gone',               412 => 'Precondition Failed',
     500 => 'Internal Server Error',
+    503 => 'Service Unavailable',
 );
 
 eval { handle_request(); 1 } or do {
@@ -190,6 +195,19 @@ sub loop_dir(&$) {
     closedir($dh) or die "Can't close dir '$dir' after reading: $!\n";
 }
 
+# Lock user's data (LOCK_SH or LOCK_EX). Give up after $LOCK_TIMEOUT.
+sub lock_data {
+    my ($mode) = @_;
+    open($lock_fh, '>>', $LOCK_FILE)
+        or die "Can't create lock file '$LOCK_FILE': $!\n";
+    my $deadline = Time::HiRes::time() + $LOCK_TIMEOUT;
+    until (flock($lock_fh, $mode | LOCK_NB)) {
+        fail(503, "Server busy, try again", { 'Retry-After' => 1 })
+            if Time::HiRes::time() >= $deadline;
+        Time::HiRes::sleep(0.05);
+    }
+}
+
 ###############################################################################
 
 # List notes. The response always contain the following fields:
@@ -225,6 +243,7 @@ sub list_notes {
     my $next  = ($since // -Inf) > $floor ? $since + 0 : $floor;
     my $file_regex = qr/^($ID_REGEX)\Q$FILE_EXT\E\z/;
 
+    lock_data(LOCK_SH);    # no writes while listing
     # Deleted notes (tombstones). -- Only stat if 'since' is used.
     my %deleted;
     loop_dir {
@@ -294,6 +313,7 @@ sub get_note {
 sub put_note {
     my ($id) = @_;
     my $note = get_request_body($id);
+    lock_data(LOCK_EX);    # after reading the body, so uploads don't block
     my $will_create  = !exists $note->{synced};
     my $will_delete  =  exists $note->{deleted};
     my $file         = note_path($id);
@@ -464,6 +484,7 @@ sub fail {
 
 sub reply {
     my ($status, $body, $header) = @_;
+    undef $lock_fh;        # release lock before sending
     print "Status: $status $STATUS_TEXT{$status}\r\n";
     print "$_: $header->{$_}\r\n" for sort keys %$header;
     print "Content-Type: application/json\r\n" if defined $body;
