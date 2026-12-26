@@ -368,8 +368,6 @@ sub millinow { int(Time::HiRes::time() * 1000) }
 # (Timestamp must be an integer, and is negative for dates before 1970.)
 sub milliheader {
     my ($ms) = @_;
-    return () unless ($ms // '') =~ /^-?\d+\z/;
-
     my @DAYS   = qw(Sun Mon Tue Wed Thu Fri Sat);
     my @MONTHS = qw(Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec);
 
@@ -383,7 +381,6 @@ sub milliheader {
         $hour, $min, $sec;
 }
 
-# FIXME: Die on error
 # Stat file mtime, get milliseconds since epoch (Javascript style).
 sub millistat {
     my ($file) = @_;
