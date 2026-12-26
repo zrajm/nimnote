@@ -67,11 +67,13 @@ function insertSorted($parent, $elem) {
 }
 
 // Synchronize an individual note with server.
-async function syncNote(id, remoteSynced) {
-  const localNote = await localNotes.get(id)
+// (If note doesn't exist on server, then remoteSynced = null).
+// (If exists locally then existsLocally = true, otherwise false.)
+async function syncNote(id, existsLocally, remoteSynced) {
+  const localNote = existsLocally ? await localNotes.get(id) : null
 
   // Local missing: Pull.
-  if (!localNote) { return pull(id) }
+  if (!localNote) { return pull(id, remoteSynced) }
 
   // Remote missing: Push if new, delete if deleted remotely.
   if (remoteSynced == null) {
@@ -83,12 +85,12 @@ async function syncNote(id, remoteSynced) {
 
   // Remote unchanged (same `synced`): Push if local has changed.
   if (localNote.synced === remoteSynced) {
-    if (!localNote.dirty) { return }           // local is unchanged
+    if (!localNote.dirty) { return localNote } // local is unchanged
     return push(localNote)                     // edited locally only
   }
 
   // Remote changed: Pull, unless we also edited locally.
-  if (!localNote.dirty) { return pull(id) }
+  if (!localNote.dirty) { return pull(id, remoteSynced) }
   throw new SyncError("Conflict: Edited both locally and remotely" +
                       `\nLocal:\t\t${localNote.synced} (dirty)` +
                       `\nRemote:\t${remoteSynced}`,
@@ -137,9 +139,13 @@ async function populateNoteMenu() {
 
 // Fetch the remote note and store it locally,
 // or delete locally if tombstone was fetched.
-async function pull(id) {
+async function pull(id, remoteSynced) {
   const remoteNote = await remoteNotes.pull(id)
   console.log(`pulled: ${id}`)
+  if (remoteSynced !== remoteNote.synced) {
+    console.warn(`Listing of note '${id}' says 'synced' = '${remoteSynced}' ` +
+                 `but note itself says '${remoteNote.synced}'`)
+  }
   if (remoteNote.deleted) { return localNotes.delete(id) }
   return localNotes.set(remoteNote)
 }
@@ -165,15 +171,14 @@ function syncAllNotes() {
   ]).then(([remoteInfo, localIds]) => {
     const jobs = []
     for (const { id, synced } of remoteInfo) {
-      localIds.delete(id)
       jobs.push(
-        syncNote(id, synced)
+        syncNote(id, localIds.delete(id), synced)
           .then(note => fireEvent(note))
           .catch(fireEvent))
     }
     for (const id of localIds) {
       jobs.push(
-        syncNote(id, null)
+        syncNote(id, true, null)
           .then(note => fireEvent(note))
           .catch(fireEvent))
     }

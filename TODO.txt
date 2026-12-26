@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [84/84] DONE
+* [85/85] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -362,6 +362,15 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    Error body: Using a standard format like RFC 9457 Problem Details (with
    `application/problem+json`) is a best practice that helps clients understand
    and fix the error.
+** DONE Improve note delete on server
+   CLOSED: [2026-12-25 Fri 12:49]
+   Currently the delete will delete any note, without verifying it's 'synced'
+   version is the same as the client's. This is bad, since it means that that
+   it could delete a note that has since been updated by another client
+   (possibly destroying work done by user on that other client).
+
+   Deleting should push a tombstone instead (and server should verify the
+   `synced` property, just like for updates).
 ** DONE Change file layout
    CLOSED: [2026-12-25 Fri 12:49]
    File structure now looks like this:
@@ -378,8 +387,30 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    Single lock file. Only one file can be written at a time, but any number of
    simultaneous reads (including reading the directory) are possible.
    (See [[./concepts/locks.md]].)
-* [0/9] Backend
-** TODO Make sync work in frontend
+** DONE Make sync work in frontend
+   CLOSED: [2026-12-26 Sat 07:26]
+   Backend now auto-corrects file mtime errors (if it can), improving the
+   response of the note listing API call. App now also detects this discrepancy
+   while syncing and output warnings on the console.
+
+   The problem I was seeing was because the file mtimes were all off, resulting
+   in the note listing (which 'synced' times are read by stating the note
+   files) having values differing WILDLY from the values in the notes
+   themselves.
+
+   Implemented a server-side fix for this, where fetching a note will make the
+   CGI correct its timestamp (if it is faulty). This fix will cost a stat (and
+   a touch if it needs fixing) on each note fetching. Meaning that timestamps
+   will only show up wrong on the first sync.
+
+   However, moving away from such brittleness would be better. (Better to be
+   reliant on only filenames and symlinks, but not other file metadata.)
+* HERE
+* TODO Delete button in the GUI
+  Each item in the note sidebar should have a "⋯" button that shows up on
+  hover.
+* TODO Make GUI work on mobile
+* [0/4] Backend
 ** TODO Make partial sync work in frontend
 ** TODO History saving
    Will update file structure to look something like this:
@@ -394,6 +425,24 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 ** TODO Use Perl taint mode
    Should use '#!/usr/bin/perl -T', and make sure that the %ENV cleaning is
    okay.
+* TODO Show in note menu when individual notes are syncing
+  As a note is synced, there should be a symbol in its note menu entry
+  indicating that it is being synced. (The global sync symbol should also be
+  kept. -- Note that multiple notes may be syncing at the same time, so that
+  multiple syncing symbols are shown.
+
+  Also, if there's a conflict or other problem during the sync, the rotating
+  arrow should be replaced by a (red?) warning symbol pertaining to that
+  specific note. (And mouseover text should reveal more details.)
+* TODO Show in note menu if note needs sync
+  A slashed through cloud symbol should be used to indicate that a note is in
+  need of syncing, but hasn't yet been synced.
+* TODO Show error in GUI if data dir is incorrectly set up
+  If CGI script can't update files, then display error message in client. (The
+  sooner this can be displayed, the better.)
+
+  Files MUST be owned by 'www-data' user for CGI to be able to update
+  timestamps.
 * [0/6] Multi-pane
 ** TODO Make panes resizable
    Make panes resizable, just like the note menu. Also retain size when
@@ -478,15 +527,57 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   a menu item (loading that into the active pane, and selecting the pane, as
   usual).
 * TODO Keyboard shortcuts
+  ----------------------------------------
   These should work all modes (view mode, edit mode and keyboard navigation
   mode).
 
   Arrow Up/Down to navigate menu (when selected)
   <?> -- when nothing is selected; show key overlay
   <qualifier>+N = new note -- interferes with 'new tab'
+    > Ctrl+J DeepSeek "new chat"
   <qualifier>+F = search
+    > DeepSeek, ChatGPT use Ctrl+K for search
   <qualifier>+<?> = delete note
   <qualifier>+<?> = switch edit/view mode
+    > Ctrl+Shift+S = ChatGPT "Toggle sidebar"
+    + Ctrl+B - Show/hide sidebar (Claude)
+  ----------------------------------------
+  Claude:
+  General
+  + Quick chat or search                                  Ctrl+K
+  + Search                                                Ctrl+Shift+K
+  + Incognito chat                                        Ctrl+Shift+I
+  + Toggle sidebar                                        Ctrl+B
+  + New chat                                              Ctrl+Shift+O
+  + Keyboard shortcuts                                    Ctrl+/
+  + Settings                                              Ctrl+Shift+,
+  + Focus next page area                                  F6
+  + Focus previous page area                              Shift+F6
+
+  In chats
+  + Send message                                          ⏎
+  + New line in message                                   Shift+⏎
+  + Queue for later                                       Ctrl+⏎
+  + Send a queued message now (from an empty message box) Ctrl+⏎
+  + Toggle thinking                                       Ctrl+Shift+E
+  + Open model menu                                       Ctrl+Shift+.
+  + Add files or photos                                   Ctrl+U
+  + Finish dictation                                      ⏎
+  + Stop dictation                                        Esc
+  + Use voice mode                                        Alt+Shift+V
+  + Turn microphone on or off                             Alt+Shift+M
+  + Stop Claude’s response                                Esc
+  + Find                                                  Ctrl+F
+  + Find next                                             Ctrl+G or F3
+  + Find previous                                         Ctrl+Shift+G or Shift+F3
+
+  Message formatting
+  + Format as inline code                                 Ctrl+E
+  + Format as code block                                  Ctrl+Alt+C
+  + Format as bulleted list                               Ctrl+Shift+8
+  + Format as numbered list                               Ctrl+Shift+7
+  + Format selection as strikethrough                     Ctrl+Shift+S
+  ----------------------------------------
 * TODO Textarea keyboard bindings
   + Defocus: Escape. Go to keyboard navigation mode, with a special keyboard
     focus marker. And arrow keys + space & enter can be used to select a new
@@ -497,11 +588,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 * TODO Font & button size
   Font should scale with screen in a sensible manner. What exactly does that
   mean though?
-* TODO Auto-sync to server
-  See also below..
-* TODO Delete note option
-  Each item in the note sidebar should have a "⋯" button that shows up on
-  hover.
 * TODO Menu should have 'hide sidebar' icon
   The icon should stay in place, regardless of whether the note sidebar is
   visible or not.
@@ -518,28 +604,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 
   Inspiration is PalmOS 4.0 'Attention Manager'.
   https://palm.wiki/development/docs/601/PalmOSCompanion/AttnsAndAlarms.html
-* TODO Sync symbols for individual notes
-  This is intended to give the user a more fine-grained sense of what's going
-  on (and when).
-
-  As a note is synced, there should be a symbol in its note menu entry
-  indicating that it is being synced. (The global sync symbol should also be
-  kept. -- Note that multiple notes may be syncing at the same time, so that
-  multiple syncing symbols are shown.
-
-  Also, if there's a conflict during sync, the rotating arrow should be
-  replaced by a (red?) warning symbol for that specific note.
-
-  Also also, a slashed through cloud symbol should be used to indicate that a
-  note is in need of syncing, but hasn't yet been synced.
-* TODO Improve note delete on server
-  Currently the delete will delete any note, without verifying it's 'synced'
-  version is the same as the client's. This is bad, since it means that that it
-  could delete a note that has since been updated by another client (possibly
-  destroying work done by user on that other client).
-
-  Deleting should push a tombstone instead (and server should verify the
-  `synced` property, just like for updates).
 * TODO Continuous sync (while online)
 * TODO Simple, complete sync
 ** TODO Progressive syncing

@@ -42,9 +42,9 @@
 ###############################################################################
 
 AUTHOR="zrajm <zrajm@klingonska.org>"
-VERSION=1.0.1                                         # https://semver.org/
+VERSION=1.0.2                                         # https://semver.org/
 VERSION_DATE='25 December 2026'
-CREATED_DATE='25 December 2026' # never change!
+CREATED_DATE='26 December 2026' # never change!
 
 set -e
 
@@ -162,6 +162,8 @@ if [ "$method" != 'GET' ] && [ -z "$updated" ]; then
         template="${template}created:\$created"
         set -- "$@" --argjson "created" "$milliepoch"
     fi
+fi
+if [ "$method" != 'GET' ]; then
     # Add missing 'id' to body (if query 'id' is set).
     if [ -z "$id_body" ] && [ -n "$id_query" ]; then
         [ -n "$template" ] && template="$template,"

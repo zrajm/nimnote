@@ -297,6 +297,10 @@ sub get_note {
     my $deleted_file = note_path($id, $DELETED_DIR);
     fail(410, "Can't read a deleted note") if -e $deleted_file;
     if (my $note = read_note($file)) {
+        # Does note content and note list, have different 'synced' values?
+        # Then file mtime (what listing shows) is wrong---let's fix that.
+        my $synced = $note->{synced};
+        millitouch($file, $synced) if millistat($file) ne $synced;
         reply(200, $note);
     }
     fail(404, "Note not found");
