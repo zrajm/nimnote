@@ -67,10 +67,10 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    CLOSED: [2026-10-20 Tue 11:45]
    Assign %ENV variables to internal capitalized variables, then clear %ENV
    completely.
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
    my $METHOD = $ENV{REQUEST_METHOD} // 'GET';
    my $QUERY  = $ENV{QUERY_STRING};
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
    CONTENT_LENGTH
    QUERY_STRING
@@ -339,10 +339,10 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    The standard input/output and file I/O should all deal in raw bytes, because
    the JSON module handles encoding/decoding of UTF-8.
 
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
    use open IO => ':raw', ':std';       # bytes everywhere, incl. STDIN/OUT/ERR
    binmode STDERR, ':encoding(UTF-8)';  # server log
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ** DONE Merge create/update/delete
    CLOSED: [2026-12-25 Fri 12:49]
    200 OK -- note updated or deleted
@@ -374,12 +374,12 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 ** DONE Change file layout
    CLOSED: [2026-12-25 Fri 12:49]
    File structure now looks like this:
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
    data/USER/
      .lock                (lockfile)
      current/ID.json      (live notes)
      deleted/ID.json      (note tombstones)
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ** DONE Partial listing (with 'since')
    CLOSED: [2026-12-25 Fri 13:21]
 ** DONE Add file/note locking (with timeout)
@@ -410,17 +410,144 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   Each item in the note sidebar should have a "⋯" button that shows up on
   hover.
 * TODO Make GUI work on mobile
+** TODO Drag downwards to reload (=sync)
+*** TODO Cache offline files (using a service worker)
+   For reloading to work while offline, use a service worker. Notes are already
+   in IndexedDB, so only cache the app's files.
+
+   Put this file `offline-cache.js`, next to `index.html` (it must sit in the
+   project root, since it controls everything from there and down into
+   subdirs).
+
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   const CACHE = 'nimnote-v1'
+
+   addEventListener('fetch', e => {
+     const { request } = e
+     const url = new URL(request.url)
+     if (request.method !== 'GET' || url.origin !== location.origin
+         || url.pathname.includes('/api/')) { return }
+
+     e.respondWith((async () => {
+       const cache = await caches.open(CACHE)
+       try {
+         const res = await fetch(request)
+         if (res.ok) { e.waitUntil(cache.put(request, res.clone())) }
+         return res
+       } catch (err) {
+         const hit = await cache.match(request,
+           { ignoreSearch: request.mode === 'navigate' })
+         if (hit) { return hit }
+         throw err
+       }
+     })())
+   })
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Then register it in `www/main.js` (its filename is relative to the loading
+   page, not the Javascript file which invokes it).
+
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   navigator.serviceWorker?.register(`offline-cache.js')
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   This uses the network when it can and the cache otherwise. After installing
+   it, *reload once while online* so that all files get cached.
+
+   Offline, your sync will still fail and open the error dialog. To avoid that,
+   start `syncAllNotes()` only when `navigator.onLine` is true.
+*** TODO Preload offline page cache
+    To preload the cache (so that all pages are loaded into the cache without
+    the user having to do that manually) add the following to `main.js`. It
+    caches everything the page has already loaded, with no file list to
+    maintain:
+
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    navigator.serviceWorker?.ready.then(async () => {
+      const urls = performance.getEntriesByType('resource')
+        .map(x => x.name)
+        .filter(x => x.startsWith(location.origin) && !x.includes('/api/'))
+      const cache = await caches.open('nimnote-v1')
+      await cache.addAll([location.pathname, ...urls])
+    })
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    Keep the `register()` call, and use the same cache name as in
+    `offline-cache.js`.
+** TODO Detect mobile screen
+   `@media (max-width: 600px) { … }` (says Claude)
+** TODO Hide Firefox address bar
+   Add a web app manifest and launch the page from the home screen. `"display":
+   "standalone"` removes the URL bar.
+
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   <link rel=manifest href="www/manifest.json" crossorigin="use-credentials">
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   The `crossorigin` attribute makes the manifest load behind your basic auth.
+
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   {
+     "name": "Nimnote",
+     "start_url": "../",
+     "scope": "../",
+     "display": "standalone",
+     "background_color": "#111111",
+     "theme_color": "#111111",
+     "icons": [
+       { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+       { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+     ]
+   }
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Or maybe the following. `"display": "fullscreen"` might be better. And SVG
+   too.
+
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   {
+     "name": "Nimnote",
+     "short_name": "Nimnote",
+     "start_url": "../",
+     "scope": "../",
+     "display": "fullscreen",
+     "background_color": "#111111",
+     "theme_color": "#111111",
+     "icons": [
+       { "src": "nimnote.svg", "sizes": "any", "type": "image/svg+xml" }
+     ]
+   }
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+** TODO Hide on-screen keyboard
+   Unfocus any input element `document.activeElement?.blur()`.
+** TODO Go fullscreen (cover system menu)
+   Must be called from a user action, such as a tap.
+
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   button.addEventListener('click', () =>
+     document.documentElement.requestFullscreen({ navigationUI: 'hide' }))
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   This normally hides the URL bar and system bars on Android. For a home
+   screen app, `"display": "fullscreen"` does the same without a tap, though
+   browser support varies.
+** TODO Add show/hide menu icon
+   Top left. The icon should stay in place, regardless of whether the note
+   sidebar is visible or not.
+** TODO Fullscreen menu on small screens
+   If screen is small enough, it should use the entire screen, and hide itself
+   when an item is selected.
 * [0/4] Backend
 ** TODO Make partial sync work in frontend
 ** TODO History saving
    Will update file structure to look something like this:
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
    data/USER/
      .lock                                               (lockfile)
      current/ID.json      -> ../history/ID/SYNCED.json   (live notes)
      deleted/ID.json      -> ../history/ID/SYNCED.json   (note tombstones)
      history/ID/SYNCED.json                              (immutable)
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ** TODO Chaining notes ('syncid' instead of 'synced')
 ** TODO Use Perl taint mode
    Should use '#!/usr/bin/perl -T', and make sure that the %ENV cleaning is
@@ -443,6 +570,10 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 
   Files MUST be owned by 'www-data' user for CGI to be able to update
   timestamps.
+* TODO Autocomplete #tags in search field
+  Words, in notes, that start with # are to be considered tags. Typing '#' in
+  the search field should result in a dropdown or autocomplete of all the tags
+  found in all the notes.
 * [0/6] Multi-pane
 ** TODO Make panes resizable
    Make panes resizable, just like the note menu. Also retain size when
@@ -496,16 +627,16 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   actual errors.
 
   Current:
-  ----------------------------------------
+  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
   if (noteId == null || noteId === $pane.dataset.id) { return }
-  ----------------------------------------
+  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
   Should be:
-  ----------------------------------------
+  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
   if ($pane == null) { throw Error('Pane is unset') }
   if (noteId == null) { throw Error('noteId is unset') }
   if (noteId === $pane.dataset.id) { return }   // already loaded
-  ----------------------------------------
+  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
   This also means we would drop some pre-call error handling before calling
   loadPane(). (For example main.js checks to see if $activePane is empty before
@@ -527,7 +658,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   a menu item (loading that into the active pane, and selecting the pane, as
   usual).
 * TODO Keyboard shortcuts
-  ----------------------------------------
+  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
   These should work all modes (view mode, edit mode and keyboard navigation
   mode).
 
@@ -541,7 +672,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   <qualifier>+<?> = switch edit/view mode
     > Ctrl+Shift+S = ChatGPT "Toggle sidebar"
     + Ctrl+B - Show/hide sidebar (Claude)
-  ----------------------------------------
+  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
   Claude:
   General
   + Quick chat or search                                  Ctrl+K
@@ -566,7 +697,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   + Stop dictation                                        Esc
   + Use voice mode                                        Alt+Shift+V
   + Turn microphone on or off                             Alt+Shift+M
-  + Stop Claude’s response                                Esc
+  + Stop Claude's response                                Esc
   + Find                                                  Ctrl+F
   + Find next                                             Ctrl+G or F3
   + Find previous                                         Ctrl+Shift+G or Shift+F3
@@ -577,7 +708,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   + Format as bulleted list                               Ctrl+Shift+8
   + Format as numbered list                               Ctrl+Shift+7
   + Format selection as strikethrough                     Ctrl+Shift+S
-  ----------------------------------------
+  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 * TODO Textarea keyboard bindings
   + Defocus: Escape. Go to keyboard navigation mode, with a special keyboard
     focus marker. And arrow keys + space & enter can be used to select a new
@@ -588,9 +719,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 * TODO Font & button size
   Font should scale with screen in a sensible manner. What exactly does that
   mean though?
-* TODO Menu should have 'hide sidebar' icon
-  The icon should stay in place, regardless of whether the note sidebar is
-  visible or not.
 * TODO Error message 'inbox'
   When there are error messages, a (possibly blinking?) icon should pop up.
   (This icon should reflect the severity of the worst error.) Clicking on the
@@ -634,7 +762,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
     - if no arg: list notes should return current time
 
   JS sync:
-  ----------------------------------------
+  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
   get last sync time
   fetch list of notes since that time (or all notes)
 
@@ -646,12 +774,12 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
     - fetch note list
 ** TODO Use id + timestamps to write to file
    Every file should be stored as:
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
    ID.json --------+ hardlink
    ID/             |
      TIMASTAMP1  <-+
      TIMASTAMP2
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ** TODO Write sync code
    When editing:
    + Edited note marked as `dirty: true`
@@ -662,7 +790,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    + List local edited notes
    + List new notes on server `?since=TIMESTAMP`
 
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
    const since = Number(localStorage.getItem(CURSOR_KEY)) || undefined
 
    // 1. Ask the server what changed since last time
@@ -710,23 +838,25 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    // skip other clients' changes made in the meantime.
    const newest = Math.max(since || 0, ...remoteNotes.map(r => r.synced))
    localStorage.setItem(CURSOR_KEY, String(newest))
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ** TODO API: Change list response to (is shorter, emphasises non-sortedness).
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
    "list": {
      "fhXt0qjgDMs": { "updated": 1792475078800 },
      "s3bPvB7pED3": { "updated": 1787335860241 },
      ...
    }
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
    or
-   ----------------------------------------
+
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
    "list": [
      { "id": "fhXt0qjgDMs", "updated": 1792475078800 },
      { "id": "s3bPvB7pED3", "updated": 1787335860241 },
      ...
    ]
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ** TODO Make all API operations idempotent
    On repeated calls, return the previous 'synced' value.
    + Repeated create_note should succeed.
@@ -824,14 +954,14 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    edit mode, and place the cursor in the same position.
 
    Deepseek says one can use something along the lines of:
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
    document.addEventListener('dblclick', () => {
      const sel = window.getSelection()
      if (sel.rangeCount === 0) { return }
      const r = sel.getRangeAt(0)
      console.log(r.toString(), r.startContainer, r.startOffset, r.endOffset)
    })
-   ----------------------------------------
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
    And insists that this work for double-clicking on text, even if it is
    non-editable.
 ** TODO Make Markdown library & CSS configurable
@@ -864,19 +994,19 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    + How to set up devel server certificates & basic auth.
    + How to set up prod server certificates & basic auth.
      Basic auth:
-     ----------------------------------------
+     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
      sudo apt install apache2-utils
      sudo htpasswd -B /etc/lighttpd/password-nimnote USERNAME
-     ----------------------------------------
+     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 ** TODO Add LICENSE file
 * [0/2] Backend
 ** [0/11] Verify/clean up new backend
 *** TODO Cap request input size/$CONTENT_LENGTH
     Put hard cap on CONTENT_LENGTH, this is a defense again Denial-of-Service
     attacks.
-    ----------------------------------------
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     die "too large" if $len > 512 * 1024; # hard cap
-    ----------------------------------------
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 *** TODO Read 'perlsec' manpage
 *** TODO Verify that no modules shell out on any way
 *** TODO Enable & verify taint mode
