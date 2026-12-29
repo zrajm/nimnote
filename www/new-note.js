@@ -29,7 +29,7 @@ $button.addEventListener('click', handleButtonClick)
 css(`
 .fab {
   touch-action: manipulation;
-  position: fixed; right: 24px; bottom: 24px;
+  position: fixed; right: 24px; bottom: 24px; z-index: 2;
   width: 56px; height: 56px; border: none; border-radius: 50%;
   color: var(--acc1-fg); background: var(--acc1-bg);
   display: flex; & svg { margin: auto }

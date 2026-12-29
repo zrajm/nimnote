@@ -53,7 +53,7 @@ $body.append($spinner)
 css(`
 .sync-spinner {
   margin: 0; padding: 0; border: 0; background: none;
-  position: fixed; inset: 12px 12px auto auto;
+  position: fixed; inset: 12px auto auto 12px;
   pointer-events: none;
   color: inherit;
   & svg {

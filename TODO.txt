@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [85/85] DONE
+* [88/88] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -409,14 +409,16 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    CLOSED: [2026-12-29 Tue 19:04]
    Currently menu is spread out in different places. Should, like many other
    features, be gathered into just one place.
+** DONE Move menu to right side
+   CLOSED: [2026-12-29 Tue 19:30]
+   Because the menu open/close button is more out-of-the-way in right hand
+   corner (won't overlap note text).
 * HERE
 * TODO Redesign menu
 ** TODO Use sidebar menu button
    Less confusing when it's next to the search bar. That is, it won't be
    interpreted as a 'clear the search field' icon.
-** TODO Move menu to right side
-   Because the menu open/close button is more out-of-the-way in right hand
-   corner (won't overlap note text).
+** TODO Menu items should be links(?)
 * TODO Delete button in the GUI
   Each item in the note sidebar should have a "⋯" button that shows up on
   hover.

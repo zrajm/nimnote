@@ -152,8 +152,8 @@ function clamp(value, min, max) {
 }
 
 function inDragZone(pointerX) {
-  const rightEdge = $aside.getBoundingClientRect().right
-  return pointerX >= rightEdge - (DRAGZONE_WIDTH / 2)
+  const leftEdge = $aside.getBoundingClientRect().left
+  return pointerX <= leftEdge + (DRAGZONE_WIDTH / 2)
 }
 
 // On pointer move in note menu, turn on hilite when pointer enters hilite
@@ -177,7 +177,7 @@ function handleMenuPointerdown(event) {
   const startW = $aside.offsetWidth
   function move(event) {
     $aside.style.width =
-      clamp(startW + event.clientX - startX, 0, window.innerWidth) + 'px'
+      clamp(startW - (event.clientX - startX), 0, window.innerWidth) + 'px'
   }
   function up() {
     $doc.removeEventListener('pointermove', move)
@@ -191,7 +191,7 @@ function handleMenuPointerdown(event) {
 
 /** Main *********************************************************************/
 
-$main.before($aside)
+$main.after($aside)
 
 $nav.addEventListener('click', handleNoteMenuClick)
 trackScroll($nav)
@@ -208,7 +208,7 @@ aside {
   position: relative;
   &:after {
     position: absolute; content: ''; z-index: 1;
-    inset: 0 -${DRAGZONE_WIDTH / 2}px 0 auto;
+    inset: 0 auto 0 -${DRAGZONE_WIDTH / 2}px;
     width: ${DRAGZONE_WIDTH}px;
     cursor: ew-resize;
   }
@@ -216,8 +216,8 @@ aside {
     background: var(--acc1-bg);
   }
   & > nav {
-    /* 1px 'border' on the right side */
-    background: linear-gradient(#8882, #8882) right / 1px 100% no-repeat,
+    /* 1px 'border' on the left side */
+    background: linear-gradient(#8882, #8882) left / 1px 100% no-repeat,
                 var(--menu-bg);
     height: 100%;
     max-height: 100%;
@@ -243,7 +243,7 @@ aside {
     & > :not([hidden]) {
       display: block;
       padding: .25rem .5rem;
-      border: solid #8882; border-width: 0 1px 1px 0;
+      border: solid #8882; border-width: 0 0 1px 1px;
       min-height: 2lh;
       text-decoration: none;
       color: currentColor;
