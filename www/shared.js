@@ -8,7 +8,6 @@ export const $nav = document.querySelector('nav')
 export const $win = window
 export const $body = document.body
 export const $main = document.querySelector('main')
-export const $aside = document.querySelector('aside')
 
 /** Functions ****************************************************************/
 

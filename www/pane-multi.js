@@ -20,13 +20,14 @@
 // border, unless it is also focused in which case it has an accent colored
 // border.
 
-import { css, html, $doc, $main, $nav } from './shared.js'
+import { css, html, $doc, $main } from './shared.js'
 import {
   createPane, getNoteId, getPaneMode, loadPane, refreshPane, savePane,
   selectPane,
 } from './pane-base.js'
 import localNotes from './localnotes.js'
 
+const $nav = document.querySelector('nav')
 const MIME = 'text/x-note-id'
 const PANE_MIME = 'text/x-pane-mode'           // only set when dragging a pane
 let $moving = null                             // pane currently being dragged
@@ -308,11 +309,13 @@ $main.querySelectorAll('& > [data-pane]').forEach(wrapWithColumn)
 activate($activePane)                          // pane-base ensures one exists
 localNotes.onChange(refreshAllPanes)
 
-makeNoteMenuItemsDraggable()
-new MutationObserver(makeNoteMenuItemsDraggable)
-  .observe($nav, { childList: true })
+if ($nav) {
+  makeNoteMenuItemsDraggable()
+  new MutationObserver(makeNoteMenuItemsDraggable)
+    .observe($nav, { childList: true })
+}
 
-$nav.addEventListener('dragstart', handleMenuItemDragstart)
+$nav?.addEventListener('dragstart', handleMenuItemDragstart)
 $main.addEventListener('focusin', handlePaneFocus)
 $main.addEventListener('mousedown', handlePaneMousedown, true)
 $main.addEventListener('dragstart', handlePaneDragstart)

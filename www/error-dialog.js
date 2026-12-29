@@ -14,7 +14,7 @@
 //
 // Errors are also dumped onto the console (with a complete stack trace).
 
-import { $body, $doc, $nav, $win, css, html } from './shared.js'
+import { $body, $doc, $win, css, html } from './shared.js'
 
 const [$dialog] = html(`
 <dialog title="Esc to close.">
@@ -58,7 +58,7 @@ function handleErrors(err) {
 function noteMessage(errorOrNote) {
   const isError = errorOrNote instanceof Error
   const [id, msg] = [errorOrNote[isError ? 'noteId' : 'id'], errorOrNote]
-  let $link = $nav.querySelector(`[data-id="${id}"]`)
+  let $link = document.querySelector(`nav [data-id="${id}"]`)
   if (!$link) { return }
   $link.classList.add(isError ? 'bad' : 'good')
   if (isError) {

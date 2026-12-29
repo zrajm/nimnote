@@ -4,9 +4,10 @@
 // Insert search field into the note menu. On search, hide non-matching menu
 // items by adding the 'hidden' attribute.
 
-import { $nav, css, html } from './shared.js'
+import { css, html } from './shared.js'
 import localNotes from './localnotes.js'
 
+const $nav = document.querySelector('nav')
 const [$input] =
   html(`<input type=search enterkeyhint=search placeholder="Search…">`)
 
@@ -35,7 +36,7 @@ async function search() {
 
 /** Main *********************************************************************/
 
-$nav.prepend($input)
+$nav?.prepend($input)
 
 new ResizeObserver(update).observe($input)
 $input.addEventListener('change', search)
@@ -54,6 +55,6 @@ nav > input {
   font: inherit;
   &.overlap { background-image: none }
   &:not(:placeholder-shown) { outline: 1px solid #888; outline-offset: -1px; --bkg: #8882 }
-o}`)
+}`)
 
 //EOF

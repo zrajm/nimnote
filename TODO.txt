@@ -405,7 +405,18 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 
    However, moving away from such brittleness would be better. (Better to be
    reliant on only filenames and symlinks, but not other file metadata.)
+** DONE Move note menu into separate source file
+   CLOSED: [2026-12-29 Tue 19:04]
+   Currently menu is spread out in different places. Should, like many other
+   features, be gathered into just one place.
 * HERE
+* TODO Redesign menu
+** TODO Use sidebar menu button
+   Less confusing when it's next to the search bar. That is, it won't be
+   interpreted as a 'clear the search field' icon.
+** TODO Move menu to right side
+   Because the menu open/close button is more out-of-the-way in right hand
+   corner (won't overlap note text).
 * TODO Delete button in the GUI
   Each item in the note sidebar should have a "⋯" button that shows up on
   hover.
@@ -537,6 +548,10 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 ** TODO Fullscreen menu on small screens
    If screen is small enough, it should use the entire screen, and hide itself
    when an item is selected.
+* TODO Better way to share info between modules
+  Menu should share it's $nav, but how? Can main produce a variable, and then
+  pass that along? `import 'menu.js'` should only happen once (in `main.js`) if
+  all modules import it then it isn't really optional.
 * [0/4] Backend
 ** TODO Make partial sync work in frontend
 ** TODO History saving
@@ -570,6 +585,26 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 
   Files MUST be owned by 'www-data' user for CGI to be able to update
   timestamps.
+** TODO Bad lockfile permissions
+  Got error message in console
+  ----------------------------------------
+  XHR GET URL/api/notes               [HTTP/2 500  134ms]
+  ----------------------------------------
+
+  Which, upon expansion looked like this:
+
+  ----------------------------------------
+  message	"Can't create lock file '.lock': Permission denied\n"
+  status	500
+  statusText	"Internal Server Error"
+  ----------------------------------------
+
+  Looking at the lockfile in the file system revealed.
+
+  ----------------------------------------
+  $ ls -l ../data/USER/.lock
+  -rw-rw-r-- 1 USER USER 0 2026-12-23 01:55 ../data/USER/.lock
+  ----------------------------------------
 * TODO Autocomplete #tags in search field
   Words, in notes, that start with # are to be considered tags. Typing '#' in
   the search field should result in a dropdown or autocomplete of all the tags
