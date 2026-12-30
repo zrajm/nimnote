@@ -4,7 +4,7 @@
 // Insert search field into the note menu. On search, hide non-matching menu
 // items by adding the 'hidden' attribute.
 
-import { css, html } from './shared.js'
+import { css, getLinkNoteId, html } from './shared.js'
 import localNotes from './localnotes.js'
 
 const $nav = document.querySelector('nav')
@@ -29,7 +29,7 @@ async function search() {
   const regex = RegExp($input.value.trim(), 'i')
   const matchingIds = await localNotes.list(regex)
   for (const $item of $nav.children) {
-    const itemId = $item.getAttribute('href')?.slice(4)   // strip '?id='
+    const itemId = getLinkNoteId($item)
     $item.hidden = itemId && !matchingIds.has(itemId)
   }
 }

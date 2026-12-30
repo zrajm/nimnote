@@ -20,7 +20,7 @@
 // border, unless it is also focused in which case it has an accent colored
 // border.
 
-import { css, html, $doc, $main } from './shared.js'
+import { css, getLinkNoteId, html, $doc, $main } from './shared.js'
 import {
   createPane, getNoteId, getPaneMode, loadPane, refreshPane, savePane,
   selectPane,
@@ -167,7 +167,7 @@ function handleMenuItemDragstart(event) {
   const $item = event.target.closest?.('a[href]')
   if (!$item) { return }
   $moving = null
-  event.dataTransfer.setData(MIME, new URLSearchParams($item.search).get('id'))
+  event.dataTransfer.setData(MIME, getLinkNoteId($item))
   event.dataTransfer.effectAllowed = 'copyLink'
 }
 

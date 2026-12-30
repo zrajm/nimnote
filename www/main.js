@@ -2,7 +2,7 @@
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 
 import './error-dialog.js'
-import { appUrl, renderMarkdown, $doc, $main } from './shared.js'
+import { appUrl, getLinkNoteId, renderMarkdown, $doc, $main } from './shared.js'
 import './menu.js'
 import './search.js'
 import './sync-spinner.js'
@@ -277,7 +277,7 @@ function handleLinkClick(event) {
   const $pane = $link.closest('[data-pane]')
   const href = $link.getAttribute('href')
   const url = appUrl(href)
-  const id = href.startsWith('#') ? $pane.dataset.id : url?.searchParams.get('id')
+  const id = href.startsWith('#') ? $pane.dataset.id : getLinkNoteId(url)
   if (!id) { return }
   event.preventDefault()
   $link.closest('.view').focus({ preventScroll: true }) // activates pane
@@ -302,7 +302,7 @@ function handlePopstate({ state }) {
 
 /** Main *********************************************************************/
 
-const startId = new URLSearchParams(location.search).get('id')
+const startId = getLinkNoteId(location)
 const trails = new WeakMap()                   // per pane history
 const shown = new WeakMap()                    // what each pane last showed
 const restoring = new WeakSet()                // panes moving in history

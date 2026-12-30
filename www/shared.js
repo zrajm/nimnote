@@ -32,6 +32,11 @@ export function appUrl(href) {
     ? url : null
 }
 
+// Return note ID from link (<a>, URL or location), or null if none.
+export function getLinkNoteId(link) {
+  return new URLSearchParams(link?.search).get('id')
+}
+
 function openExternalLinksInNewTab($el) {
   for (const $a of $el.querySelectorAll('a[href]')) {
     const href = $a.getAttribute('href')

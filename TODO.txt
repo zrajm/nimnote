@@ -430,7 +430,8 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
      context menu.
    + Menu items become draggable into browser address bar & tab row. And also
      to other windows. (In a terminal, you'll get the note URL.)
-*** TODO Function for getting note ID from `<a href=...>`
+*** DONE Function for getting note ID from `<a href=...>`
+    CLOSED: [2026-12-30 Wed 16:00]
     The following is used in several places to get the note id. Add function
     for this to `shared.js`.
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

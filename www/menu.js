@@ -15,7 +15,7 @@
 // BUG: This overlaps the scrollbar, fully or partially (depending on your
 // DRAGZONE_WIDTH). Scrollwheel or touchpad scrolling works fine though.
 
-import { $body, $doc, $main, css, html } from './shared.js'
+import { $body, $doc, $main, css, getLinkNoteId, html } from './shared.js'
 import { loadPane } from './pane-base.js'
 import localNotes from './localnotes.js'
 
@@ -132,7 +132,7 @@ function handleNoteMenuClick(event) {
   if (nonLeft || metaKey || ctrlKey || shiftKey || altKey) { return }
   event.preventDefault()
   const $link = event.target.closest('a[href]')
-  if ($link) { loadPane(new URLSearchParams($link.search).get('id')) }
+  if ($link) { loadPane(getLinkNoteId($link)) }
 }
 
 // Add vertical scroll fade to note menu.
