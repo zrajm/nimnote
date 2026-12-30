@@ -14,6 +14,20 @@ import remoteNotes, { SyncError } from './remotenotes.js'
 
 /** Functions ****************************************************************/
 
+// Focus the active pane if the focused element disappears or is hidden.
+function keepFocusVisible() {
+  let $last = document.activeElement
+  $doc.addEventListener('focusin', e => { $last = e.target })
+  new MutationObserver(() => {
+    if (!$last || $last.checkVisibility({ visibilityProperty: true })) { return }
+    const lost = [$last, document.body].includes($doc.activeElement)
+    $last = null
+    if (!lost) { return }
+    const $pane = getActivePane()
+    $pane?.querySelector(`.${$pane.dataset.pane}`)?.focus({ preventScroll: true })
+  }).observe(document.body, { subtree: true, childList: true, attributes: true })
+}
+
 // Synchronize an individual note with server.
 // (If note doesn't exist on server, then remoteSynced = null).
 // (If exists locally then existsLocally = true, otherwise false.)
@@ -312,5 +326,7 @@ window.addEventListener('click', e => {        // 'new note' button
 
 Promise.allSettled([loadStartNote(), syncAllNotes()])
   .then(loadStartNote)
+
+keepFocusVisible()
 
 //EOF
