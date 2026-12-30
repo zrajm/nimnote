@@ -46,7 +46,7 @@ $input.addEventListener('input', update)
 css(`
 nav > input {
   --bkg: #0000;
-  padding-left: .5rem; width: 100%;
+  padding-left: .5rem; width: calc(100% - 40px);
   background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"\
     width="24" height="24"><path d="m22 24-8-8 2-2 8 8zM16.1 9.4a6.7 6.7 0 1\
     0-13.4 0 6.7 6.7 0 0 0 13.4 0zm2.7 0A9.4 9.4 0 1 1 0 9.4a9.4 9.4 0 0 1\

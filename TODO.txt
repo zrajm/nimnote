@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [88/88] DONE
+* [89/89] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -412,13 +412,18 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 ** DONE Move menu to right side
    CLOSED: [2026-12-29 Tue 19:30]
    Because the menu open/close button is more out-of-the-way in right hand
-   corner (won't overlap note text).
+   corner (it will only overlap note text if the first lines are very long).
+** DONE Add sidebar toggle button
+   CLOSED: [2026-12-30 Wed 12:35]
+*** DONE Use sidebar menu button
+    CLOSED: [2026-12-30 Wed 12:35]
+    Instead of an '×' button for closing the menu, use a sidebar menu icon.
+    This is less confusing as it sits next to the search bar, and a '×' could
+    easily be interpreted as a 'clear the search field' button.
 * HERE
-* TODO Redesign menu
-** TODO Use sidebar menu button
-   Less confusing when it's next to the search bar. That is, it won't be
-   interpreted as a 'clear the search field' icon.
+* [0/2] Redesign menu
 ** TODO Menu items should be links(?)
+** TODO On cellphone close when item is selected
 * TODO Delete button in the GUI
   Each item in the note sidebar should have a "⋯" button that shows up on
   hover.
@@ -554,6 +559,17 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
   Menu should share it's $nav, but how? Can main produce a variable, and then
   pass that along? `import 'menu.js'` should only happen once (in `main.js`) if
   all modules import it then it isn't really optional.
+* TODO Wrap each menu item in <div>
+  This simplifies insertion of more complicated items like the search field,
+  but is best if done uniformly.
+
+  Adding a <div> here should not introduce a one-pixel distance between the
+  menu border, and the search field border. (These should overlap.)
+
+  BUG: Currently the sidebar toggle icon has an bottom border if the sidebar is
+  not set to closed. This means that if the user resizes the menu so it becomes
+  narrower that the close/open button the bottom border will show outside the
+  sidebar. :'(
 * [0/4] Backend
 ** TODO Make partial sync work in frontend
 ** TODO History saving

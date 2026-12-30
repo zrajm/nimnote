@@ -31,7 +31,7 @@ h1 { font-size: 2em; margin-block: 0.67em; }
 a { color: var(--link-fg) }
 a, button { cursor: pointer }
 
-input, [data-pane] {
+button, input, [data-pane] {
   outline: 1px solid #0000; outline-offset: -1px;
   &.active { outline-color: var(--acc2-bg) }
   &:focus-within, &.focus, &:has(.focus) { outline-color: var(--acc1-bg) }

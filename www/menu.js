@@ -20,6 +20,7 @@ import { loadPane } from './pane-base.js'
 import localNotes from './localnotes.js'
 
 const DRAGZONE_WIDTH = 8                       // in pixels
+const MENU_WIDTH = 300                         // default & reopening width
 
 // Regex matching heading + 1st paragraph of note (skipping metadata preamble).
 const HEADING_REGEX = RegExp(
@@ -30,8 +31,14 @@ const HEADING_REGEX = RegExp(
     _: /\s*(?=\S)/,                            // pre-paragraph space
   }[x].source)), 'i')
 
-const [$aside] = html('<aside><nav></nav></aside>')
+const [$aside] = html('<aside><nav tabindex="-1"></nav></aside>')
 const $nav = $aside.querySelector('nav')
+const [$toggle] = html(
+`<button class="sidebar-toggle" title="Toggle menu">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
+    stroke="#888" stroke-width="2.5">
+    <rect x="1" y="3" width="22" height="18" rx="5" ry="5"/><path d="M16 4v16"/>
+  </svg></button>`)
 
 /** Functions ****************************************************************/
 
@@ -167,6 +174,19 @@ function handlePointerleave() {
   $aside.classList.remove('hover')
 }
 
+function isClosed() {
+  return $aside.offsetWidth === 0
+}
+
+function handleToggleClick() {
+  $aside.style.width = (isClosed() ? MENU_WIDTH : 0) + 'px'
+}
+
+// Called on any width change (button or dragging).
+function handleMenuResize() {
+  $aside.classList.toggle('closed', isClosed())
+}
+
 // Dragging.
 function handleMenuPointerdown(event) {
   if (!inDragZone(event.clientX)) { return }
@@ -192,25 +212,45 @@ function handleMenuPointerdown(event) {
 /** Main *********************************************************************/
 
 $main.after($aside)
+$aside.after($toggle)
 
 $nav.addEventListener('click', handleNoteMenuClick)
 trackScroll($nav)
 $aside.addEventListener('pointermove', handlePointermove)
 $aside.addEventListener('pointerleave', handlePointerleave)
 $aside.addEventListener('pointerdown', handleMenuPointerdown)
+$toggle.addEventListener('mousedown', e => e.preventDefault())
+$toggle.addEventListener('click', handleToggleClick)
+new ResizeObserver(handleMenuResize).observe($aside)
 
 localNotes.onChange(note => updateNoteMenuItem(note))
 populateNoteMenu()
 
 css(`
+.sidebar-toggle {
+  position: fixed; top: 0; right: 0; z-index: 3;
+  width: 40px; height: 2lh; padding: 0;        /* search field height */
+  font: inherit;
+  display: flex;
+  & svg { margin: auto; }
+  border: 1px solid #0000;
+  color: inherit; background: none;
+  &:hover { box-shadow: inset 0 0 0 9999px #8882 }
+}
+aside:not(.closed) + button.sidebar-toggle { border-bottom-color: #8882 }
 aside {
-  width: 300px;
+  width: ${MENU_WIDTH}px;
+  min-width: 0;
   position: relative;
   &:after {
     position: absolute; content: ''; z-index: 1;
     inset: 0 auto 0 -${DRAGZONE_WIDTH / 2}px;
     width: ${DRAGZONE_WIDTH}px;
     cursor: ew-resize;
+  }
+  &.closed {
+    &:after { left: -${DRAGZONE_WIDTH}px } /* keep handle on screen */
+    & > nav { visibility: hidden }
   }
   &.hover:after, &.resizing:after {
     background: var(--acc1-bg);
@@ -221,7 +261,7 @@ aside {
                 var(--menu-bg);
     height: 100%;
     max-height: 100%;
-    overflow-y: scroll;
+    overflow: hidden scroll;
     &.top::before, &.bottom::after { opacity: 0 }
     &::before, &::after {
       content: '';
