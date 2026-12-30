@@ -321,7 +321,7 @@ $main.addEventListener('dblclick', e => {
   if (e.target.closest?.('[data-pane]')) { trapHistory() }
 }, true)
 window.addEventListener('click', e => {        // 'new note' button
-  if (e.target.closest?.('.fab, nav a[data-id]')) { trapHistory() }
+  if (e.target.closest?.('.fab, nav a[href]')) { trapHistory() }
 }, true)
 
 Promise.allSettled([loadStartNote(), syncAllNotes()])

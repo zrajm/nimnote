@@ -140,13 +140,6 @@ function removePane($pane) {
   }
 }
 
-// Register note elements in menu as draggable.
-function makeNoteMenuItemsDraggable() {
-  $nav
-    .querySelectorAll('a[data-id]:not([draggable])')
-    .forEach($link => { $link.draggable = true })
-}
-
 // Remember focused element and active pane. (This runs before the browser
 // moves focus to whatever was clicked).
 function handleMousedown() {
@@ -171,11 +164,11 @@ function handlePaneFocus(event) {
 
 // Initialize menu item dragging.
 function handleMenuItemDragstart(event) {
-  const $item = event.target.closest?.('a[data-id]')
+  const $item = event.target.closest?.('a[href]')
   if (!$item) { return }
   $moving = null
-  event.dataTransfer.setData(MIME, $item.dataset.id)
-  event.dataTransfer.effectAllowed = 'copy'
+  event.dataTransfer.setData(MIME, new URLSearchParams($item.search).get('id'))
+  event.dataTransfer.effectAllowed = 'copyLink'
 }
 
 // Set make pane draggable if shift is pressed, undraggable otherwise.
@@ -308,12 +301,6 @@ $main.append($hint)
 $main.querySelectorAll('& > [data-pane]').forEach(wrapWithColumn)
 activate($activePane)                          // pane-base ensures one exists
 localNotes.onChange(refreshAllPanes)
-
-if ($nav) {
-  makeNoteMenuItemsDraggable()
-  new MutationObserver(makeNoteMenuItemsDraggable)
-    .observe($nav, { childList: true })
-}
 
 $nav?.addEventListener('dragstart', handleMenuItemDragstart)
 $main.addEventListener('focusin', handlePaneFocus)

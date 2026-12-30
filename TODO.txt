@@ -421,13 +421,79 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
     This is less confusing as it sits next to the search bar, and a '×' could
     easily be interpreted as a 'clear the search field' button.
 * HERE
+** DONE Use 'href' for the note items in the sidebar menu
+   CLOSED: [2026-12-30 Wed 15:53]
+   Benefits:
+
+   + Sidebar can be navigated by Tab/Shift+Tab and Enter.
+   + Notes can be opened in new tab with middle click and Ctrl+click, and using
+     context menu.
+   + Menu items become draggable into browser address bar & tab row. And also
+     to other windows. (In a terminal, you'll get the note URL.)
+*** TODO Function for getting note ID from `<a href=...>`
+    The following is used in several places to get the note id. Add function
+    for this to `shared.js`.
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    new URLSearchParams($link.search).get('id')
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+*** TODO Improve sidebar click handling
+    Claude feedback:
+
+    > when clicking a note in the sidebar menu, how's that handled in this
+    > program? is there a 'click' event? since those are links, could we write
+    > differently in some shorter or more intelligible way? -- while
+    > maintaining all functionality, of course
+
+    Yes, it's a `click` event, using one delegated listener on `<nav>` (in
+    `menu.js`) rather than one per link:
+
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    $nav.addEventListener('click', handleNoteMenuClick)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    The handler leaves modified clicks to the browser (open in new tab, etc.).
+    Otherwise it cancels the navigation and calls `loadPane(id)`, which loads
+    the note into the active pane.
+
+    Two other things happen around that click:
+
+    + **`main.js`:** a capture-phase listener on `window` runs `trapHistory()`
+      first, so back/forward can be caught.
+    + **`main.js`:** a `MutationObserver` sees the pane's `data-id` change,
+      then records pane history and updates the URL.
+
+    **A clearer version of the handler:**
+
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    function handleNoteMenuClick(event) {
+      const { metaKey, ctrlKey, shiftKey, altKey } = event
+      const $link = event.target.closest('a[href]')
+      if (!$link || metaKey || ctrlKey || shiftKey || altKey) { return }
+      event.preventDefault()
+      loadPane(new URLSearchParams($link.search).get('id'))
+    }
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    + The `button` check can go, since modern browsers fire `click` only for
+      the primary button (others fire `auxclick`).
+    + `preventDefault()` now applies only to links. Previously it also hit
+      clicks on the search field, which you probably didn't intend.
+
+    `handleLinkClick` in `main.js` does the same modifier test, so you could
+    move it into an `isModified(event)` helper in `shared.js`.
+
+    I wouldn't switch to the Navigation API (`navigate` events). Intercepted
+    navigations create history entries of their own, so you'd have to rework
+    your `trapHistory()` and per-pane history.
+* TODO Change all references to 'note menu' to 'note sidebar'
+  In both documentation and code.
 * [0/2] Redesign menu
 ** TODO Menu items should be links(?)
 ** TODO On cellphone close when item is selected
 * TODO Delete button in the GUI
   Each item in the note sidebar should have a "⋯" button that shows up on
   hover.
-* TODO Make GUI work on mobile
+* [0/6] Make GUI work on mobile
 ** TODO Drag downwards to reload (=sync)
 *** TODO Cache offline files (using a service worker)
    For reloading to work while offline, use a service worker. Notes are already
@@ -549,9 +615,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    This normally hides the URL bar and system bars on Android. For a home
    screen app, `"display": "fullscreen"` does the same without a tap, though
    browser support varies.
-** TODO Add show/hide menu icon
-   Top left. The icon should stay in place, regardless of whether the note
-   sidebar is visible or not.
 ** TODO Fullscreen menu on small screens
    If screen is small enough, it should use the entire screen, and hide itself
    when an item is selected.

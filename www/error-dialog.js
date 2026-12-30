@@ -58,7 +58,7 @@ function handleErrors(err) {
 function noteMessage(errorOrNote) {
   const isError = errorOrNote instanceof Error
   const [id, msg] = [errorOrNote[isError ? 'noteId' : 'id'], errorOrNote]
-  let $link = document.querySelector(`nav [data-id="${id}"]`)
+  let $link = document.querySelector(`nav [href="?id=${id}"]`)
   if (!$link) { return }
   $link.classList.add(isError ? 'bad' : 'good')
   if (isError) {
@@ -122,7 +122,7 @@ dialog {
   }
 }
 /* CSS for note menu items */
-nav a[data-id] {
+nav a[href] {
   &:after {
     position: absolute;
     font-size: 160%;

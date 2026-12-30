@@ -29,7 +29,7 @@ async function search() {
   const regex = RegExp($input.value.trim(), 'i')
   const matchingIds = await localNotes.list(regex)
   for (const $item of $nav.children) {
-    const itemId = $item?.dataset?.id
+    const itemId = $item.getAttribute('href')?.slice(4)   // strip '?id='
     $item.hidden = itemId && !matchingIds.has(itemId)
   }
 }

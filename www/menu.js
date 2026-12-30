@@ -66,7 +66,7 @@ function getNoteHeading(text = '') {
 
 function insertSorted($parent, $elem) {
   const sortby   = Number($elem.dataset.sortby)
-  const id       = $elem.dataset.id
+  const href     = $elem.getAttribute('href')
   const children = $parent.children
   let lo = 0
   let hi = children.length
@@ -74,8 +74,8 @@ function insertSorted($parent, $elem) {
     const mid = (lo + hi) >> 1
     const $child      = children[mid]
     const childSortby = Number($child.dataset.sortby)
-    const childId     = $child.dataset.id
-    if (sortby > childSortby || (sortby === childSortby && id < childId)) {
+    const childHref   = $child.getAttribute('href')
+    if (sortby > childSortby || (sortby === childSortby && href < childHref)) {
       hi = mid
     } else {
       lo = mid + 1
@@ -96,13 +96,14 @@ function titleStr(note) {
 
 // Add an individual menu item (inserting it in the correct place).
 function updateNoteMenuItem(note) {
-  let $item = $nav.querySelector(`[data-id="${note.id}"]`)
+  const href = `?id=${note.id}`
+  let $item = $nav.querySelector(`[href="${href}"]`)
   if (note.deleted) {                          // note tombstone
     $item?.remove()                            //   remove from menu (if there)
     return
   }
   // Create (or update) menu item data.
-  $item ??= html(`<a data-id="${note.id}">`)[0]
+  $item ??= html(`<a href="${href}">`)[0]
   $item.dataset.sortby = note.updated          // sort-by = updated time
   $item.title = titleStr(note)                 // mouseover text
   const [$head, $br, $text] = html('<strong></strong><br><small></small>')
@@ -130,8 +131,8 @@ function handleNoteMenuClick(event) {
   const { button: nonLeft, metaKey, ctrlKey, shiftKey, altKey } = event
   if (nonLeft || metaKey || ctrlKey || shiftKey || altKey) { return }
   event.preventDefault()
-  const noteId = event.target.closest('a[data-id]')?.dataset?.id
-  loadPane(noteId)
+  const $link = event.target.closest('a[href]')
+  if ($link) { loadPane(new URLSearchParams($link.search).get('id')) }
 }
 
 // Add vertical scroll fade to note menu.
@@ -294,7 +295,7 @@ aside {
       & > strong { font-weight: normal }
       & > strong:empty:before,
       &:empty:before { content: '(empty)'; opacity: .5 }
-      &[data-id] { /* right overflow-fade */
+      &[href] { /* right overflow-fade */
         position: relative;
         &:before {
           position: absolute;
