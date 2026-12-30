@@ -65,6 +65,11 @@ function randomNoteId() {
   )).replace(/[+\/]/g, c => b64url[c])
 }
 
+// Return the subpane ('.edit' or '.view') matching the pane's current mode.
+export function getSubpane($pane) {
+  return $pane.querySelector(`& > .${$pane.dataset.pane}`)
+}
+
 // Returns <textarea class="edit"> with note source.
 function editSubpane(markdown) {
   const [$tag] = html('<textarea class="edit" placeholder="(empty)">')
@@ -100,7 +105,7 @@ async function load($pane, noteId) {
   if (!note) { return }
   $pane.replaceChildren(editSubpane(note.text), viewSubpane(note.text))
   $pane.dataset.id = note.id
-  const $subpane = $pane.querySelector(`.${$pane.dataset.pane}`)
+  const $subpane = getSubpane($pane)
   $subpane?.focus()
   if ($subpane.matches('textarea')) { $subpane.setSelectionRange(0, 0) }
   $subpane.scrollTop = 0
@@ -152,7 +157,7 @@ function togglePaneMode($pane, offset) {
   } else {
     renderMarkdown($view, noteText, offset)    // -> view mode: update it
   }
-  return $pane.querySelector(`.${paneMode}`)   // current subpane
+  return getSubpane($pane)                     // current subpane
 }
 
 // On mousedown, 2nd click, store text cursor position (before word hiliting).

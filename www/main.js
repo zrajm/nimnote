@@ -9,7 +9,7 @@ import './menu.js'
 import './search.js'
 import './sync-spinner.js'
 import './new-note.js'
-import { getNoteId, loadPane } from './pane-base.js'
+import { getNoteId, getSubpane, loadPane } from './pane-base.js'
 import './pane-multi.js'                       // optional
 import localNotes from './localnotes.js'
 import remoteNotes, { SyncError } from './remotenotes.js'
@@ -26,7 +26,7 @@ function keepFocusVisible() {
     $last = null
     if (!lost) { return }
     const $pane = getActivePane()
-    $pane?.querySelector(`.${$pane.dataset.pane}`)?.focus({ preventScroll: true })
+    if ($pane) { getSubpane($pane)?.focus({ preventScroll: true }) }
   }).observe(document.body, { subtree: true, childList: true, attributes: true })
 }
 
@@ -215,7 +215,7 @@ async function show($pane, { id, hash }) {
       $pane.querySelector('.view').replaceChildren()
     }
     $pane.dataset.pane = mode
-    $pane.querySelector(`.${mode}`).focus({ preventScroll: true })
+    getSubpane($pane).focus({ preventScroll: true })
   }
   goToHash($pane, hash)
 }
