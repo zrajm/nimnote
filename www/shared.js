@@ -37,6 +37,11 @@ export function getLinkNoteId(link) {
   return new URLSearchParams(link?.search).get('id')
 }
 
+// True if a modifier key was held (such clicks are left to the browser).
+export function hasQualifierKey({ metaKey, ctrlKey, shiftKey, altKey }) {
+  return (metaKey || ctrlKey || shiftKey || altKey) ? true : false
+}
+
 function openExternalLinksInNewTab($el) {
   for (const $a of $el.querySelectorAll('a[href]')) {
     const href = $a.getAttribute('href')

@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [89/89] DONE
+* [90/90] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -420,7 +420,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
     Instead of an '×' button for closing the menu, use a sidebar menu icon.
     This is less confusing as it sits next to the search bar, and a '×' could
     easily be interpreted as a 'clear the search field' button.
-* HERE
 ** DONE Use 'href' for the note items in the sidebar menu
    CLOSED: [2026-12-30 Wed 15:53]
    Benefits:
@@ -430,66 +429,39 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
      context menu.
    + Menu items become draggable into browser address bar & tab row. And also
      to other windows. (In a terminal, you'll get the note URL.)
-*** DONE Function for getting note ID from `<a href=...>`
-    CLOSED: [2026-12-30 Wed 16:00]
-    The following is used in several places to get the note id. Add function
-    for this to `shared.js`.
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    new URLSearchParams($link.search).get('id')
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-*** TODO Improve sidebar click handling
-    Claude feedback:
+** DONE Function for getting note ID from `<a href=...>`
+   CLOSED: [2026-12-30 Wed 16:00]
+   The following is used in several places to get the note id. Add function
+   for this to `shared.js`.
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   new URLSearchParams($link.search).get('id')
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+** DONE Improve sidebar click handling
+   CLOSED: [2026-12-30 Wed 16:24]
+   Rewrote handleNoteMenuClick() in `menu.js`.
 
-    > when clicking a note in the sidebar menu, how's that handled in this
-    > program? is there a 'click' event? since those are links, could we write
-    > differently in some shorter or more intelligible way? -- while
-    > maintaining all functionality, of course
+   This leaves modified clicks to the browser (open in new tab, etc.), but for
+   plain unqualified left mouse button it cancels the navigation and calls
+   `loadPane(id)` to load the note into the active pane.
 
-    Yes, it's a `click` event, using one delegated listener on `<nav>` (in
-    `menu.js`) rather than one per link:
+   Changes:
 
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    $nav.addEventListener('click', handleNoteMenuClick)
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   + No longer need to check specifically if the left mouse button was
+     clicked, since modern browsers fire `click` only for the primary button
+     (others fire `auxclick`).
+   + Only apply `preventDefault()` to links. Previously it was also
+     (unintentionally) applied to clicks in the search field.
 
-    The handler leaves modified clicks to the browser (open in new tab, etc.).
-    Otherwise it cancels the navigation and calls `loadPane(id)`, which loads
-    the note into the active pane.
+   Other things happen around that click:
 
-    Two other things happen around that click:
-
-    + **`main.js`:** a capture-phase listener on `window` runs `trapHistory()`
-      first, so back/forward can be caught.
-    + **`main.js`:** a `MutationObserver` sees the pane's `data-id` change,
-      then records pane history and updates the URL.
-
-    **A clearer version of the handler:**
-
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    function handleNoteMenuClick(event) {
-      const { metaKey, ctrlKey, shiftKey, altKey } = event
-      const $link = event.target.closest('a[href]')
-      if (!$link || metaKey || ctrlKey || shiftKey || altKey) { return }
-      event.preventDefault()
-      loadPane(new URLSearchParams($link.search).get('id'))
-    }
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-    + The `button` check can go, since modern browsers fire `click` only for
-      the primary button (others fire `auxclick`).
-    + `preventDefault()` now applies only to links. Previously it also hit
-      clicks on the search field, which you probably didn't intend.
-
-    `handleLinkClick` in `main.js` does the same modifier test, so you could
-    move it into an `isModified(event)` helper in `shared.js`.
-
-    I wouldn't switch to the Navigation API (`navigate` events). Intercepted
-    navigations create history entries of their own, so you'd have to rework
-    your `trapHistory()` and per-pane history.
+   + **`main.js`:** a capture-phase listener on `window` runs `trapHistory()`
+     first, so back/forward can be caught.
+   + **`main.js`:** a `MutationObserver` sees the pane's `data-id` change,
+     then records pane history and updates the URL.
+* HERE
 * TODO Change all references to 'note menu' to 'note sidebar'
   In both documentation and code.
-* [0/2] Redesign menu
-** TODO Menu items should be links(?)
+* [0/1] Redesign menu
 ** TODO On cellphone close when item is selected
 * TODO Delete button in the GUI
   Each item in the note sidebar should have a "⋯" button that shows up on

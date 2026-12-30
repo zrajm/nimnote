@@ -2,7 +2,9 @@
 // Copyright (c) 2026 by zrajm. License: GPLv2.
 
 import './error-dialog.js'
-import { appUrl, getLinkNoteId, renderMarkdown, $doc, $main } from './shared.js'
+import {
+  appUrl, getLinkNoteId, hasQualifierKey, renderMarkdown, $doc, $main,
+} from './shared.js'
 import './menu.js'
 import './search.js'
 import './sync-spinner.js'
@@ -271,9 +273,8 @@ function trapHistory() {
 
 // Open links to notes in the current pane.
 function handleLinkClick(event) {
-  const { metaKey, ctrlKey, shiftKey, altKey } = event
   const $link = event.target.closest('.view a[href]')
-  if (!$link || metaKey || ctrlKey || shiftKey || altKey) { return }
+  if (!$link || hasQualifierKey(event)) { return }
   const $pane = $link.closest('[data-pane]')
   const href = $link.getAttribute('href')
   const url = appUrl(href)
