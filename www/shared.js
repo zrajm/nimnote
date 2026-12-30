@@ -4,7 +4,6 @@
 import htmlifyMarkdown from './htmlify-markdown.js'
 
 export const $doc = document
-export const $nav = document.querySelector('nav')
 export const $win = window
 export const $body = document.body
 export const $main = document.querySelector('main')

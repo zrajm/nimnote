@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [90/90] DONE
+* [93/93] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -458,11 +458,24 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
      first, so back/forward can be caught.
    + **`main.js`:** a `MutationObserver` sees the pane's `data-id` change,
      then records pane history and updates the URL.
+** DONE Small cleanup: Removed unused '$nav' from 'shared.js'
+   CLOSED: [2026-12-30 Wed 16:55]
 * HERE
+* TODO Focused sidebar items look ugly
 * TODO Change all references to 'note menu' to 'note sidebar'
   In both documentation and code.
 * [0/1] Redesign menu
 ** TODO On cellphone close when item is selected
+* TODO Small cleanups
+  + Added function `getMenuItem(id)` which finds a note's menu item (used in
+    `menu.js` and `error-dialog.js`).
+
+  + Added function `getSubpane($pane)` which finds the currently used `.edit`
+    or `.view` element inside a pane.
+
+  **Kept local**
+  + `restore($pane, target)` in `main.js` replaces the identical
+    `try`/`finally` blocks in `visit()` and `step()`. Only that file needs it.
 * TODO Delete button in the GUI
   Each item in the note sidebar should have a "⋯" button that shows up on
   hover.
