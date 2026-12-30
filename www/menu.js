@@ -16,7 +16,7 @@
 // DRAGZONE_WIDTH). Scrollwheel or touchpad scrolling works fine though.
 
 import {
-  $body, $doc, $main, css, hasQualifierKey, getLinkNoteId, html,
+  $body, $doc, $main, css, getMenuItem, hasQualifierKey, getLinkNoteId, html,
 } from './shared.js'
 import { loadPane } from './pane-base.js'
 import localNotes from './localnotes.js'
@@ -98,14 +98,13 @@ function titleStr(note) {
 
 // Add an individual menu item (inserting it in the correct place).
 function updateNoteMenuItem(note) {
-  const href = `?id=${note.id}`
-  let $item = $nav.querySelector(`[href="${href}"]`)
+  let $item = getMenuItem(note.id)
   if (note.deleted) {                          // note tombstone
     $item?.remove()                            //   remove from menu (if there)
     return
   }
   // Create (or update) menu item data.
-  $item ??= html(`<a href="${href}">`)[0]
+  $item ??= html(`<a href="?id=${note.id}">`)[0]
   $item.dataset.sortby = note.updated          // sort-by = updated time
   $item.title = titleStr(note)                 // mouseover text
   const [$head, $br, $text] = html('<strong></strong><br><small></small>')
