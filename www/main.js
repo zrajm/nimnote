@@ -3,16 +3,17 @@
 
 import './error-dialog.js'
 import {
-  appUrl, getLinkNoteId, hasQualifierKey, renderMarkdown, $doc, $main,
+  appUrl, getLinkNoteId, hasQualifierKey, isMobile, renderMarkdown, $doc, $main,
 } from './shared.js'
 import './menu.js'
 import './search.js'
 import './sync-spinner.js'
 import './new-note.js'
 import { getNoteId, getSubpane, loadPane } from './pane-base.js'
-import './pane-multi.js'                       // optional
 import localNotes from './localnotes.js'
 import remoteNotes, { SyncError } from './remotenotes.js'
+
+if (!isMobile) { await import('./pane-multi.js') } // optional
 
 /** Functions ****************************************************************/
 

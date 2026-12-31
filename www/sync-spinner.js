@@ -55,6 +55,7 @@ css(`
   margin: 0; padding: 0; border: 0; background: none;
   position: fixed; inset: 12px auto auto 12px;
   pointer-events: none;
+  overflow: hidden;
   color: inherit;
   & svg {
     animation: spin 2s linear infinite;

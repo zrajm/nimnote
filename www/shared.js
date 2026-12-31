@@ -7,6 +7,8 @@ export const $doc = document
 export const $win = window
 export const $body = document.body
 export const $main = document.querySelector('main')
+export const isMobile = matchMedia('(pointer: coarse)').matches
+  && Math.min(screen.width, screen.height) < 600
 
 /** Functions ****************************************************************/
 

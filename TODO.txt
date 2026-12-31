@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [96/96] DONE
+* [97/97] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -471,9 +471,11 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    CLOSED: [2026-12-31 Thu 11:43]
    `restore($pane, target)` in `main.js` replaces the identical `try`/`finally`
    blocks in `visit()` and `step()`.
+** DONE Fullscreen menu on small screen/mobile
+   CLOSED: [2026-12-31 Thu 16:53]
+   If screen is small enough, it should use the entire screen, and hide itself
+   when an item is selected.
 * HERE
-* [0/1] Redesign menu
-** TODO On cellphone close when item is selected
 * TODO More intelligible function names in `main.js`
 * TODO Move syncing icon to top-right <main> corner
   Next to sidebar icon.
@@ -522,7 +524,7 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 * TODO Delete button in the GUI
   Each item in the note sidebar should have a "⋯" button that shows up on
   hover.
-* [0/6] Make GUI work on mobile
+* [0/4] Make GUI work on mobile
 ** TODO Drag downwards to reload (=sync)
 *** TODO Cache offline files (using a service worker)
    For reloading to work while offline, use a service worker. Notes are already
@@ -587,8 +589,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 
     Keep the `register()` call, and use the same cache name as in
     `offline-cache.js`.
-** TODO Detect mobile screen
-   `@media (max-width: 600px) { … }` (says Claude)
 ** TODO Hide Firefox address bar
    Add a web app manifest and launch the page from the home screen. `"display":
    "standalone"` removes the URL bar.
@@ -644,9 +644,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    This normally hides the URL bar and system bars on Android. For a home
    screen app, `"display": "fullscreen"` does the same without a tap, though
    browser support varies.
-** TODO Fullscreen menu on small screens
-   If screen is small enough, it should use the entire screen, and hide itself
-   when an item is selected.
 * TODO Better way to share info between modules
   Menu should share it's $nav, but how? Can main produce a variable, and then
   pass that along? `import 'menu.js'` should only happen once (in `main.js`) if

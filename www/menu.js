@@ -17,12 +17,14 @@
 
 import {
   $body, $doc, $main, css, getMenuItem, hasQualifierKey, getLinkNoteId, html,
+  isMobile,
 } from './shared.js'
 import { loadPane } from './pane-base.js'
 import localNotes from './localnotes.js'
 
 const DRAGZONE_WIDTH = 8                       // in pixels
 const MENU_WIDTH = 300                         // default & reopening width
+const OPEN_WIDTH = isMobile ? '100%' : `${MENU_WIDTH}px`
 
 // Regex matching heading + 1st paragraph of note (skipping metadata preamble).
 const HEADING_REGEX = RegExp(
@@ -180,7 +182,8 @@ function isClosed() {
 }
 
 function handleToggleClick() {
-  $aside.style.width = (isClosed() ? MENU_WIDTH : 0) + 'px'
+  $aside.style.width = isClosed() ? OPEN_WIDTH : '0px'
+  if (isMobile) { $doc.activeElement?.blur() } // hide on-screen keyboard
 }
 
 // Called on any width change (button or dragging).
@@ -217,9 +220,16 @@ $aside.after($toggle)
 
 $nav.addEventListener('click', handleNoteMenuClick)
 trackScroll($nav)
-$aside.addEventListener('pointermove', handlePointermove)
-$aside.addEventListener('pointerleave', handlePointerleave)
-$aside.addEventListener('pointerdown', handleMenuPointerdown)
+if (isMobile) {
+  document.addEventListener('click', e => {    // note or 'new note' tapped
+    if (e.target.closest('.fab, nav a[href]')) { $aside.style.width = '0px' }
+  }, true)
+  if (getLinkNoteId(location)) { $aside.style.width = '0px' }
+} else {                                       // menu resizing
+  $aside.addEventListener('pointermove', handlePointermove)
+  $aside.addEventListener('pointerleave', handlePointerleave)
+  $aside.addEventListener('pointerdown', handleMenuPointerdown)
+}
 $toggle.addEventListener('mousedown', e => e.preventDefault())
 $toggle.addEventListener('click', handleToggleClick)
 new ResizeObserver(handleMenuResize).observe($aside)
@@ -239,8 +249,9 @@ css(`
   &:hover { box-shadow: inset 0 0 0 9999px #8882 }
 }
 aside:not(.closed) + button.sidebar-toggle { border-bottom-color: #8882 }
+${isMobile ? 'aside:after { display: none }' : ''}
 aside {
-  width: ${MENU_WIDTH}px;
+  width: ${OPEN_WIDTH};
   min-width: 0;
   position: relative;
   &:after {
