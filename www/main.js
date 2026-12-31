@@ -220,13 +220,8 @@ async function show($pane, { id, hash }) {
   goToHash($pane, hash)
 }
 
-// Go somewhere new, recording exactly one history event.
-async function visit($pane, target) {
-  const now = stateOf($pane)
-  if (target.id === now.id && target.hash === now.hash) { return }
-  const trail = getTrail($pane)
-  trail.back.push(now)
-  trail.fwd = []
+// Show target in pane, without recording it in the pane's history.
+async function restore($pane, target) {
   restoring.add($pane)
   try {
     await show($pane, target)
@@ -235,6 +230,16 @@ async function visit($pane, target) {
     await Promise.resolve()
     restoring.delete($pane)
   }
+}
+
+// Go somewhere new, recording exactly one history event.
+async function visit($pane, target) {
+  const now = stateOf($pane)
+  if (target.id === now.id && target.hash === now.hash) { return }
+  const trail = getTrail($pane)
+  trail.back.push(now)
+  trail.fwd = []
+  await restore($pane, target)
 }
 
 // Move back (-1) or forward (+1) in the active pane's history.
@@ -252,13 +257,7 @@ async function step(direction) {
   const target = from.pop()
   const now = stateOf($pane)
   to.push(now)
-  restoring.add($pane)
-  try {
-    await show($pane, target)
-  } finally {
-    await Promise.resolve()
-    restoring.delete($pane)
-  }
+  await restore($pane, target)
 }
 
 // Surround the current browser history entry with a 'back' and a 'fwd' entry,

@@ -1,7 +1,7 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [95/95] DONE
+* [96/96] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
 ** DONE Don't fetch note on init if already in localStorage
@@ -467,16 +467,58 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    CLOSED: [2026-12-30 Wed 18:11]
    Which finds the currently used `.edit` or `.view` element inside a pane
    (used in `main.js` and `pane-base.js`).
+** DONE Small cleanup: Reduced try...catch:es in `main.js`
+   CLOSED: [2026-12-31 Thu 11:43]
+   `restore($pane, target)` in `main.js` replaces the identical `try`/`finally`
+   blocks in `visit()` and `step()`.
 * HERE
-* TODO Small cleanups
-  **Kept local**
-  + `restore($pane, target)` in `main.js` replaces the identical
-    `try`/`finally` blocks in `visit()` and `step()`. Only that file needs it.
+* [0/1] Redesign menu
+** TODO On cellphone close when item is selected
+* TODO More intelligible function names in `main.js`
+* TODO Move syncing icon to top-right <main> corner
+  Next to sidebar icon.
+* TODO Move magnifier icon to the left side of the search bar?
 * TODO Focused sidebar items look ugly
 * TODO Change all references to 'note menu' to 'note sidebar'
   In both documentation and code.
-* [0/1] Redesign menu
-** TODO On cellphone close when item is selected
+* TODO Isolate basic pane functions
+  Source code (only `main.js` does this) should be agnostic as to the functions
+  of a pane (except for `pane-base.js`), so remove all references to
+  `pane.dataset` from the rest of the code.
+
+  Might wanna add the following (updated for the current state of the code).
+
+  ----------------------------------------
+  // Get stuff from the current pane.
+  export function paneId()   { return $pane?.dataset?.id }
+  export function paneMode() { return $pane?.dataset?.pane }
+  export function paneText() { return $pane?.querySelector('textarea')?.value }
+
+  // Specify a pane element to use for output from now on.
+  export function selectPane($el) {
+    $el = $el.closest?.('[data-pane]')           // find parent pane element
+    if (!$el) { return }
+    // throw Error("Can't find pane element")
+    if ($pane) {                                 // deactivate previous pane
+      $pane.classList.remove('active')
+    }
+    $el.classList.add('active')                  // activate this one
+    $pane = $el
+    return $pane
+  }
+
+  // Create new pane, and make it the active pane.
+  // (It isn't focused, since it isn't necessarily in the DOM yet.)
+  export function createPane() {
+    return selectPane(...html('<article data-pane="edit" tabindex="-1">'))
+  }
+
+  function focusPane() {
+    const $subpane = $pane.querySelector(`.${$pane.dataset.pane}`)
+    $subpane?.focus({ preventScroll: true })
+    return $subpane
+  }
+  ----------------------------------------
 * TODO Delete button in the GUI
   Each item in the note sidebar should have a "⋯" button that shows up on
   hover.
