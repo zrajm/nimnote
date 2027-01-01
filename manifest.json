@@ -1,0 +1,7 @@
+{
+  "name": "Nimnote",
+  "start_url": "./",
+  "display": "standalone",
+  "theme_color": "#fff",
+  "icons": [{ "src": "www/nimnote.svg", "sizes": "any" }]
+}

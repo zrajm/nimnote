@@ -1,5 +1,5 @@
 // -*- mode: js; js-indent-level: 2 -*-
-// Copyright (c) 2026 by zrajm. License: GPLv2.
+// Copyright (c) 2026-2027 by zrajm. License: GPLv2.
 
 import './error-dialog.js'
 import {
@@ -89,6 +89,7 @@ function syncAllNotes() {
           typeof detail === 'object'     ? 'note'  : detail
     $doc.dispatchEvent(new CustomEvent(`sync:${name}`, { detail }))
   }
+  if (!navigator.onLine) { return Promise.resolve() } // 'online' retries
   fireEvent('start')
   return Promise.all([
     remoteNotes.list().then(x => x.list),      // contains `{ id, synced }`
@@ -327,7 +328,20 @@ window.addEventListener('click', e => {        // 'new note' button
 
 Promise.allSettled([loadStartNote(), syncAllNotes()])
   .then(loadStartNote)
+window.addEventListener('online', syncAllNotes)
 
 keepFocusVisible()
+
+// Offline support, and ask browser to never purge IndexedDB.
+if (isSecureContext) {
+  navigator.serviceWorker.register('offline.js')
+  navigator.serviceWorker.ready.then(({ active }) => active.postMessage([
+    './', 'manifest.json', 'www/nimnote.svg',
+    ...performance.getEntriesByType('resource').map(x => x.name),
+  ]))
+  navigator.storage.persist()
+} else {
+  throw Error('Offline mode only works with HTTPS (or localhost)')
+}
 
 //EOF
