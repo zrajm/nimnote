@@ -1,6 +1,722 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
+* [0/34] Unsorted
+** TODO More intelligible function names in `main.js`
+** TODO Move syncing icon to top-right <main> corner
+   Next to sidebar icon.
+** TODO Move magnifier icon to the left side of the search bar?
+** TODO Focused sidebar items look ugly
+** TODO Change all references to 'note menu' to 'note sidebar'
+   In both documentation and code.
+** TODO Isolate basic pane functions
+   Source code (only `main.js` does this) should be agnostic as to the functions
+   of a pane (except for `pane-base.js`), so remove all references to
+   `pane.dataset` from the rest of the code.
+
+   Might wanna add the following (updated for the current state of the code).
+
+   ----------------------------------------
+   // Get stuff from the current pane.
+   export function paneId()   { return $pane?.dataset?.id }
+   export function paneMode() { return $pane?.dataset?.pane }
+   export function paneText() { return $pane?.querySelector('textarea')?.value }
+
+   // Specify a pane element to use for output from now on.
+   export function selectPane($el) {
+     $el = $el.closest?.('[data-pane]')           // find parent pane element
+     if (!$el) { return }
+     // throw Error("Can't find pane element")
+     if ($pane) {                                 // deactivate previous pane
+       $pane.classList.remove('active')
+     }
+     $el.classList.add('active')                  // activate this one
+     $pane = $el
+     return $pane
+   }
+
+   // Create new pane, and make it the active pane.
+   // (It isn't focused, since it isn't necessarily in the DOM yet.)
+   export function createPane() {
+     return selectPane(...html('<article data-pane="edit" tabindex="-1">'))
+   }
+
+   function focusPane() {
+     const $subpane = $pane.querySelector(`.${$pane.dataset.pane}`)
+     $subpane?.focus({ preventScroll: true })
+     return $subpane
+   }
+   ----------------------------------------
+** TODO Delete button in the GUI
+   Each item in the note sidebar should have a "⋯" button that shows up on
+   hover.
+** [0/4] Make GUI work on mobile
+*** TODO Drag downwards to reload (=sync)
+**** TODO Cache offline files (using a service worker)
+    For reloading to work while offline, use a service worker. Notes are already
+    in IndexedDB, so only cache the app's files.
+
+    Put this file `offline-cache.js`, next to `index.html` (it must sit in the
+    project root, since it controls everything from there and down into
+    subdirs).
+
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    const CACHE = 'nimnote-v1'
+
+    addEventListener('fetch', e => {
+      const { request } = e
+      const url = new URL(request.url)
+      if (request.method !== 'GET' || url.origin !== location.origin
+          || url.pathname.includes('/api/')) { return }
+
+      e.respondWith((async () => {
+        const cache = await caches.open(CACHE)
+        try {
+          const res = await fetch(request)
+          if (res.ok) { e.waitUntil(cache.put(request, res.clone())) }
+          return res
+        } catch (err) {
+          const hit = await cache.match(request,
+            { ignoreSearch: request.mode === 'navigate' })
+          if (hit) { return hit }
+          throw err
+        }
+      })())
+    })
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    Then register it in `www/main.js` (its filename is relative to the loading
+    page, not the Javascript file which invokes it).
+
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    navigator.serviceWorker?.register(`offline-cache.js')
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    This uses the network when it can and the cache otherwise. After installing
+    it, *reload once while online* so that all files get cached.
+
+    Offline, your sync will still fail and open the error dialog. To avoid that,
+    start `syncAllNotes()` only when `navigator.onLine` is true.
+**** TODO Preload offline page cache
+     To preload the cache (so that all pages are loaded into the cache without
+     the user having to do that manually) add the following to `main.js`. It
+     caches everything the page has already loaded, with no file list to
+     maintain:
+
+     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     navigator.serviceWorker?.ready.then(async () => {
+       const urls = performance.getEntriesByType('resource')
+         .map(x => x.name)
+         .filter(x => x.startsWith(location.origin) && !x.includes('/api/'))
+       const cache = await caches.open('nimnote-v1')
+       await cache.addAll([location.pathname, ...urls])
+     })
+     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+     Keep the `register()` call, and use the same cache name as in
+     `offline-cache.js`.
+*** TODO Hide Firefox address bar
+    Add a web app manifest and launch the page from the home screen. `"display":
+    "standalone"` removes the URL bar.
+
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    <link rel=manifest href="www/manifest.json" crossorigin="use-credentials">
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    The `crossorigin` attribute makes the manifest load behind your basic auth.
+
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    {
+      "name": "Nimnote",
+      "start_url": "../",
+      "scope": "../",
+      "display": "standalone",
+      "background_color": "#111111",
+      "theme_color": "#111111",
+      "icons": [
+        { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+        { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+      ]
+    }
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    Or maybe the following. `"display": "fullscreen"` might be better. And SVG
+    too.
+
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    {
+      "name": "Nimnote",
+      "short_name": "Nimnote",
+      "start_url": "../",
+      "scope": "../",
+      "display": "fullscreen",
+      "background_color": "#111111",
+      "theme_color": "#111111",
+      "icons": [
+        { "src": "nimnote.svg", "sizes": "any", "type": "image/svg+xml" }
+      ]
+    }
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+*** TODO Hide on-screen keyboard
+    Unfocus any input element `document.activeElement?.blur()`.
+*** TODO Go fullscreen (cover system menu)
+    Must be called from a user action, such as a tap.
+
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    button.addEventListener('click', () =>
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' }))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    This normally hides the URL bar and system bars on Android. For a home
+    screen app, `"display": "fullscreen"` does the same without a tap, though
+    browser support varies.
+** TODO Better way to share info between modules
+   Menu should share it's $nav, but how? Can main produce a variable, and then
+   pass that along? `import 'menu.js'` should only happen once (in `main.js`) if
+   all modules import it then it isn't really optional.
+** TODO Wrap each menu item in <div>
+   This simplifies insertion of more complicated items like the search field,
+   but is best if done uniformly.
+
+   Adding a <div> here should not introduce a one-pixel distance between the
+   menu border, and the search field border. (These should overlap.)
+
+   BUG: Currently the sidebar toggle icon has an bottom border if the sidebar is
+   not set to closed. This means that if the user resizes the menu so it becomes
+   narrower that the close/open button the bottom border will show outside the
+   sidebar. :'(
+** [0/4] Backend
+*** TODO Make partial sync work in frontend
+*** TODO History saving
+    Will update file structure to look something like this:
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    data/USER/
+      .lock                                               (lockfile)
+      current/ID.json      -> ../history/ID/SYNCED.json   (live notes)
+      deleted/ID.json      -> ../history/ID/SYNCED.json   (note tombstones)
+      history/ID/SYNCED.json                              (immutable)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+*** TODO Chaining notes ('syncid' instead of 'synced')
+*** TODO Use Perl taint mode
+    Should use '#!/usr/bin/perl -T', and make sure that the %ENV cleaning is
+    okay.
+** TODO Show in note menu when individual notes are syncing
+   As a note is synced, there should be a symbol in its note menu entry
+   indicating that it is being synced. (The global sync symbol should also be
+   kept. -- Note that multiple notes may be syncing at the same time, so that
+   multiple syncing symbols are shown.
+
+   Also, if there's a conflict or other problem during the sync, the rotating
+   arrow should be replaced by a (red?) warning symbol pertaining to that
+   specific note. (And mouseover text should reveal more details.)
+** TODO Show in note menu if note needs sync
+   A slashed through cloud symbol should be used to indicate that a note is in
+   need of syncing, but hasn't yet been synced.
+** TODO Show error in GUI if data dir is incorrectly set up
+   If CGI script can't update files, then display error message in client. (The
+   sooner this can be displayed, the better.)
+
+   Files MUST be owned by 'www-data' user for CGI to be able to update
+   timestamps.
+*** TODO Bad lockfile permissions
+   Got error message in console
+   ----------------------------------------
+   XHR GET URL/api/notes               [HTTP/2 500  134ms]
+   ----------------------------------------
+
+   Which, upon expansion looked like this:
+
+   ----------------------------------------
+   message	"Can't create lock file '.lock': Permission denied\n"
+   status	500
+   statusText	"Internal Server Error"
+   ----------------------------------------
+
+   Looking at the lockfile in the file system revealed.
+
+   ----------------------------------------
+   $ ls -l ../data/USER/.lock
+   -rw-rw-r-- 1 USER USER 0 2026-12-23 01:55 ../data/USER/.lock
+   ----------------------------------------
+** TODO Autocomplete #tags in search field
+   Words, in notes, that start with # are to be considered tags. Typing '#' in
+   the search field should result in a dropdown or autocomplete of all the tags
+   found in all the notes.
+** [0/6] Multi-pane
+*** TODO Make panes resizable
+    Make panes resizable, just like the note menu. Also retain size when
+    dragging panes around?
+*** TODO Cosmetic: Drop zone marker should not flip back & forth
+    Currently the drop placement is shown using 'border', which means that
+    sliding back and forth over a drop placement (that isn't at the edge of
+    <main>) means that it moves a little. It shouldn't.
+
+    Can drops be indicated by simply inserting a small element into the flexbox
+    temporarily?
+*** TODO Make discoverable for user
+    How make the following discoverable?
+
+    + Drag from menu to create
+    + Drag to menu to close
+    + Shift-drag to move
+
+    + When shift is held down, hilite draggable things (in the same way as note
+      menu items).
+
+    + When note is being dragged, show a 'close' icon on the note menu?
+      NOTE: AVOID using trashcan icon for closing a pane: It looks too much like
+      'delete note'. Instead use 'x'-like icon.
+
+    + Shift keypress (possibly after short timeout): Show tooltip in corner to
+      indicate to user panes can be shift-dragged to move them? (Using only
+      explanatory graphic?)
+*** TODO Pane mode switching refactor
+    The logic for moving the cursor when switching pane mode, should all be
+    in the togglePaneMode() function.
+*** TODO Dragging panes and note items outside Nimnote
+    + Dragging to a terminal window, should show link to the note.
+    + Dragging to tab row, should open it in a new tab.
+    Shift+dragging should close the dragged pane, and output it. Dragging a note
+    entry should just output.
+*** TODO Alternative ways of closing a panes(?)
+    + Shift+drag: Drag outside window, onto browser address bar or tab row, or
+      onto note menu to close.
+    + Show 'x' close icon (at bottom of screen) while dragging, and close any
+      pane dragged there. (Revanced Youtube player does this while using
+      picture-in-picture viewing on Android.)---This is probably good on mobile
+      but tedious with a mouse.
+    + Show 'x' close button, in corner of each pane while shift is pressed.
+      Click a close button to close that pane.
+
+    NOTE: AVOID using trashcan icon (for closing pane): It reads too much like
+    'delete note'. Instead use 'x'-like icon for 'close pane'.
+** TODO Errors for loadPane() etc.
+   Current loadPane() dies silently, but this should be louder in the cases of
+   actual errors.
+
+   Current:
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   if (noteId == null || noteId === $pane.dataset.id) { return }
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   Should be:
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   if ($pane == null) { throw Error('Pane is unset') }
+   if (noteId == null) { throw Error('noteId is unset') }
+   if (noteId === $pane.dataset.id) { return }   // already loaded
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+   This also means we would drop some pre-call error handling before calling
+   loadPane(). (For example main.js checks to see if $activePane is empty before
+   invoking loadPane(), this would be unnecessary here.
+** TODO Tab in search field should go to active pane?
+** TODO Hilite the current note in the menu
+** TODO Display sync warning in note pane (too)
+   So it's easier to see when there is a sync warning.
+** TODO Keyboard navigation mode
+   Escape should go into a keyboard navigation mode.
+
+   In this mode an ADDITIONAL focus indicator should show up. (On top of the
+   already existing focused, and active states.)
+
+   Arrow keys, tab/shift+tab can be used to move the keyboard indicator between
+   panes, search field and menu items.
+
+   Pressing enter/space should focus the selected pane/search field, or activate
+   a menu item (loading that into the active pane, and selecting the pane, as
+   usual).
+** TODO Keyboard shortcuts
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   These should work all modes (view mode, edit mode and keyboard navigation
+   mode).
+
+   Arrow Up/Down to navigate menu (when selected)
+   <?> -- when nothing is selected; show key overlay
+   <qualifier>+N = new note -- interferes with 'new tab'
+     > Ctrl+J DeepSeek "new chat"
+   <qualifier>+F = search
+     > DeepSeek, ChatGPT use Ctrl+K for search
+   <qualifier>+<?> = delete note
+   <qualifier>+<?> = switch edit/view mode
+     > Ctrl+Shift+S = ChatGPT "Toggle sidebar"
+     + Ctrl+B - Show/hide sidebar (Claude)
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   Claude:
+   General
+   + Quick chat or search                                  Ctrl+K
+   + Search                                                Ctrl+Shift+K
+   + Incognito chat                                        Ctrl+Shift+I
+   + Toggle sidebar                                        Ctrl+B
+   + New chat                                              Ctrl+Shift+O
+   + Keyboard shortcuts                                    Ctrl+/
+   + Settings                                              Ctrl+Shift+,
+   + Focus next page area                                  F6
+   + Focus previous page area                              Shift+F6
+
+   In chats
+   + Send message                                          ⏎
+   + New line in message                                   Shift+⏎
+   + Queue for later                                       Ctrl+⏎
+   + Send a queued message now (from an empty message box) Ctrl+⏎
+   + Toggle thinking                                       Ctrl+Shift+E
+   + Open model menu                                       Ctrl+Shift+.
+   + Add files or photos                                   Ctrl+U
+   + Finish dictation                                      ⏎
+   + Stop dictation                                        Esc
+   + Use voice mode                                        Alt+Shift+V
+   + Turn microphone on or off                             Alt+Shift+M
+   + Stop Claude's response                                Esc
+   + Find                                                  Ctrl+F
+   + Find next                                             Ctrl+G or F3
+   + Find previous                                         Ctrl+Shift+G or Shift+F3
+
+   Message formatting
+   + Format as inline code                                 Ctrl+E
+   + Format as code block                                  Ctrl+Alt+C
+   + Format as bulleted list                               Ctrl+Shift+8
+   + Format as numbered list                               Ctrl+Shift+7
+   + Format selection as strikethrough                     Ctrl+Shift+S
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+** TODO Textarea keyboard bindings
+   + Defocus: Escape. Go to keyboard navigation mode, with a special keyboard
+     focus marker. And arrow keys + space & enter can be used to select a new
+     pane/element/menu item.
+   + Literal tab: Allow entering a literal tab into a textarea if tab is pressed
+     in combination with any qualifier (except space). (On my machine,
+     Ctrl+Alt+Tab is one of few combos not bound to anything.)
+** TODO Font & button size
+   Font should scale with screen in a sensible manner. What exactly does that
+   mean though?
+** TODO Error message 'inbox'
+   When there are error messages, a (possibly blinking?) icon should pop up.
+   (This icon should reflect the severity of the worst error.) Clicking on the
+   icon should show the current error messages. Clicking on an error message
+   should show the relevant note.
+
+   Each note should, at maximum, have one error associated with them in this
+   menu, and as the error status changes, so should its error message. When the
+   error for a note is resolved the error message should disappear. When all
+   error messages have disappeared the 'error inbox' icon should disappear.
+
+   Inspiration is PalmOS 4.0 'Attention Manager'.
+   https://palm.wiki/development/docs/601/PalmOSCompanion/AttnsAndAlarms.html
+** TODO Continuous sync (while online)
+** TODO Simple, complete sync
+*** TODO Progressive syncing
+    Progressing/incremental/partial sync.
+*** TODO Concept doc: Syncing
+    (See [[./concepts/sync.md]].) Gather all previous notes in one place.
+*** TODO Garbage collection of tombstones
+    Past some certain timeout (a couple of weeks?) a full re-sync should be
+    required. (So that the server can get rid of old tombstones.)
+
+    When this is done, API list_notes() should probably read all of 'deleted/'
+    into a hash first, so that listing notes do not have to stat all files twice
+    (both in 'current/' and in 'deleted/').---This, because 'current/' is
+    expected to grow very large over time, while older entries from 'deleted/'
+    will be pruned (and only retained in 'history/').
+*** TODO Sync SKETCHES
+   > Tombstones in separate dir (so delete/create/update_note can easily see if
+     note is deleted)
+   > Tombstone garbage collect -- purge old tombstones certain time, keep last
+     purge time as timestamp, and if client has not synced in too long, they:
+     + Either notes?since=TOOOLDTIMESTAMP gives a complete listing
+     + Or returns a failure message requiring client to redo sync with complete list
+
+   > Locking during directory read
+
+
+   API:
+     - if no arg: list notes should return current time
+
+   JS sync:
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   get last sync time
+   fetch list of notes since that time (or all notes)
+
+   SYYYYNC
+
+
+
+     - save last sync time
+     - fetch note list
+*** TODO Use id + timestamps to write to file
+    Every file should be stored as:
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    ID.json --------+ hardlink
+    ID/             |
+      TIMASTAMP1  <-+
+      TIMASTAMP2
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+*** TODO Write sync code
+    When editing:
+    + Edited note marked as `dirty: true`
+    + Deleted note marked as `dirty: true` + `deleted: true`
+    + Queue for syncing
+
+    When syncing:
+    + List local edited notes
+    + List new notes on server `?since=TIMESTAMP`
+
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    const since = Number(localStorage.getItem(CURSOR_KEY)) || undefined
+
+    // 1. Ask the server what changed since last time
+    const remoteNotes = list_from_server(since)
+    const dirtyNotes  =
+
+    // 2. Pull whatever is new or newer than our copy
+    for (const remoteNote of remoteNotes) {
+        const localNote = load_note(remoteNote.id) ?? { synced: -Infinity }
+        const remoteSynced = localNote.synced
+        const localSynced = localNote.synced
+
+        // Remote & local are same.
+        if (localSynced === remoteSynced) {
+            continue
+        }
+        // Local is newer (this CANNOT HAPPEN).
+        // (Can only happen if server note has reverted to earlier version.)
+        if (localSynced < remoteSynced) {
+            console.error('stuff')
+            continue
+        }
+        // Remote is newer.
+        if (localNote.dirty) {
+            // CONFLICT: Edited locally, but serverNote is newer
+            // --For now the local edit wins: skip the pull, and step 3
+            // pushes it over the server's version.
+            continue
+        }
+        save_note(pull_from_server(remoteNote.id)) // stored without `dirty`
+    }
+    // 3. Push local edits
+    //for (const id of Object.keys(localStorage)) {
+    for (const id of dirtyNotes) {
+
+        const note = load_note(id)
+        if (!note.dirty) { continue }
+
+        const pushed = push_to_server(note) // same note + new `synced`
+        delete pushed.dirty
+        save_note(pushed)
+    }
+    // 4. Remember how far we've seen, based on the server's list only.
+    // Our own pushes are deliberately excluded: using their `synced` would
+    // skip other clients' changes made in the meantime.
+    const newest = Math.max(since || 0, ...remoteNotes.map(r => r.synced))
+    localStorage.setItem(CURSOR_KEY, String(newest))
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+*** TODO API: Change list response to (is shorter, emphasises non-sortedness).
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    "list": {
+      "fhXt0qjgDMs": { "updated": 1792475078800 },
+      "s3bPvB7pED3": { "updated": 1787335860241 },
+      ...
+    }
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    or
+
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    "list": [
+      { "id": "fhXt0qjgDMs", "updated": 1792475078800 },
+      { "id": "s3bPvB7pED3", "updated": 1787335860241 },
+      ...
+    ]
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+*** TODO Make all API operations idempotent
+    On repeated calls, return the previous 'synced' value.
+    + Repeated create_note should succeed.
+    + Repeated delete_note with same id should succeed.
+*** TODO README
+    The 400 error conditions are incomplete. None of the endpoints specify the
+    response for an invalid `since` value in List, or for bodies that fail
+    validation (unknown properties, missing required properties, over-size
+    `text`). The intro says these are “rejected,” but no status code is given
+    (the Note Properties section only says “server error”).
+*** TODO README
+    Deleting an already-deleted note is undefined. Does it return 404 or 200?
+    Likewise, does Create on a tombstoned id return 409? Does Update on a
+    tombstone return 404?
+*** TODO Undefined behavior
+    **Undefined behavior**
+    1. Update on a tombstone: 404, or does it resurrect the note?
+    2. Delete on an already deleted note: 404, or idempotent 200?
+    3. No status for validation failures (unknown or missing property, wrong
+       type, size cap), and no 401/403 or 405.
+    4. No rules for `created`/`updated`: can `updated` be in the future or
+       before `created`? Are non-integers or out-of-range values rejected? Does
+       the server check that `created` is unchanged on Update? (The old
+       "`created` should remain unchanged" guidance is gone from Update and only
+       implied by the property descriptions.)
+    6. `since` should say it's a previously received `synced` value (server
+       clock), and why the comparison is inclusive.
+    7. Create doesn't require `synced`, but Update does. "So that the client can
+       send the whole note" is thin, since Create's client also sends a whole
+       note without it.
+
+    **Redundancy**
+    10. The Note and Tombstone examples in Anatomy duplicate the Get and Delete
+        examples.
+    11. The beta warning appears twice in the intro (the blockquote and the bold
+        NOTE).
+*** TODO Are `create_note()` and `update_note()` racy?
+    Both of these test for the existence of file, rather than relying on
+    updating that file updating that would fail if file exists/does not exist.
+    This might be non-atomic?
+*** TODO Make `create_note()` & `update_note()` idempotent
+    This means if `create_note()` is called multiple times, they should all
+    return success, given that the subsequent calls all submitted the exact same
+    content. Only the first call would actually create the object on the server,
+    subsequent calls should return the object already stored on the server
+    (without updating anything, not even the `synced` property).
+
+    Same goes for `update_note()`, if the note value is the same is the same as
+    the currently store note, just return the currently stored object.
+*** TODO Delete notes on server that were deleted locally
+** TODO Concept doc: Conflict resolution (client have to solve everything)
+** TODO Concept doc: Idempotency
+** TODO Concept doc: File layout
+** TODO Concept doc: Note history
+** TODO Note menu text should skip leading metadata
+   I.e. when there's a '<!-- ... -->' or 'Author: ...' at the beginning of a
+   note that should not be shown in the note menu.
+** TODO Search should show snippets in note menu?
+** TODO Add 'Quick Start Guide' to beginning of API README
+** TODO Use blob-friendlier file storage format
+   (See [[./concepts/blob.md]].)
+** TODO Encryption
+   (See [[./concepts/encryption.md]].)
+** TODO Chunked encryption
+   (See [[./concepts/encryption.md::Chunked Encryption]].)
+* [0/13] Frontend
+** TODO Only save/create/delete locally (without pushing to server)
+   But, after doing so, trigger syncing.
+** TODO Periodic sync
+   Occasionally try to fetch/push notes to server.
+** TODO Add note menu: "Delete note", "About" & link to API docs(?)
+** TODO Create new app icon
+   A glass of milk? Something related to milk and notes/note taking?
+** TODO Separate (isolated) CSS for edit view
+** TODO Cache notes correctly
+   Currently, rendering the note loads it from localStorage, but in all other
+   instances it is loaded from the server.
+
+   When app starts, the notes should only be downloaded if they have a newer
+   datestamp in the index, otherwise just retain version in localStorage.
+** TODO Improve switch from Markdown to HTML
+   Currently a '\b' (backspace character) is inserted where the cursor is
+   before running it through Markdown. Then, after Markdown processing, that is
+   replaced with an HTML tag which the user interface scrolls to in order to
+   get the same spot in the fancy text, as the user double clicked in the
+   source.
+
+   This approach is okay-ish, but will mess up the Markdown-to-HTML conversion
+   if user clicks on a markdown structure---e.g. between two asterisks in a
+   **bold** construction.
+** TODO Improve switch from HTML to Markdown
+   Figure out cursor position from user double-click in preview.
+
+   When user double click/long taps on the preview text, we should switch to
+   edit mode, and place the cursor in the same position.
+
+   Deepseek says one can use something along the lines of:
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   document.addEventListener('dblclick', () => {
+     const sel = window.getSelection()
+     if (sel.rangeCount === 0) { return }
+     const r = sel.getRangeAt(0)
+     console.log(r.toString(), r.startContainer, r.startOffset, r.endOffset)
+   })
+   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+   And insists that this work for double-clicking on text, even if it is
+   non-editable.
+** TODO Make Markdown library & CSS configurable
+   User should be able to drop in their own Markdown parsing code, and their
+   own CSS for rendered notes.
+** TODO Draggable note menu(?)
+   Allow the note menu to move on shift drag? Should it work as a full-fledged
+   pane? (If so, we can no longer use it as the spot to drop panes on to remove
+   them.)
+
+   Or maybe one should only be able to move the menu between the left and right
+   side of the window?
+
+   Should search bar be separately draggable? For example, maybe one user would
+   like to have it at the top of the screen?
+** TODO Incrementally save edits to server                          :DISTANT:
+** TODO Highlight found words in menu
+** TODO QR code to share note with phone?
+   Turn note into QR, which can be scanned and then copied & pasted.
+* [0/5] General (or spanning both back- and frontend)
+** TODO Include a `data/test` directory in the repo
+   This should contain the test notes, and a script for updating the stat.
+** TODO Generate Open API spec
+** TODO Find some reasonable way of packaging some test data
+   The files of the current 'data/' dir + some scripts for setting up git as
+   the backend.
+** TODO Add README file
+   + Should describe how to set up `data/` with subdirectories for each user
+   + How to set up lighttpd to serve Nimnote.
+   + How to set up devel server certificates & basic auth.
+   + How to set up prod server certificates & basic auth.
+     Basic auth:
+     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     sudo apt install apache2-utils
+     sudo htpasswd -B /etc/lighttpd/password-nimnote USERNAME
+     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+** TODO Add LICENSE file
+* [0/2] Backend
+** [0/11] Verify/clean up new backend
+*** TODO Cap request input size/$CONTENT_LENGTH
+    Put hard cap on CONTENT_LENGTH, this is a defense again Denial-of-Service
+    attacks.
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    die "too large" if $len > 512 * 1024; # hard cap
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+*** TODO Read 'perlsec' manpage
+*** TODO Verify that no modules shell out on any way
+*** TODO Enable & verify taint mode
+    `#!/usr/bin/perl -T`
+*** TODO On failure, the script should `die()` and handle that
+    The script doesn't really read like Perl. `die()` should be used, and
+    result reasonable server responses.
+*** TODO Failing to create uniq id should result in `409 Conflict`
+    For 'create'. Goddamn! This is unlikely!
+*** TODO Bad request should result in `400 Bad Request`
+    Malformed JSON, a body that fails validation, or a query string that does
+    not have a valid `id={id}`.
+*** TODO Operation on non-existing note should result in `404 Not Found`
+    This is true for get/update/delete.
+*** TODO Unknown method should result in `405 Method Not Allowed`
+*** TODO Other error codes?
+    `415 Unsupported Media Type`: the request body is not JSON.
+    `500 Internal Server Error`: any unexpected failure in the server.
+*** TODO Appearance of JSON error messages?
+    I want the messages to be pedagogical, so they can be displayed to end user
+    as-is, verify that this is the case. Rewrite them if necessary.
+
+    Error bodies are JSON objects, such as `{"error": "not_found", "message":
+    "..."}`.
+** TODO Reimplement server side API is Rust?
+** TODO Use fancier login (instead of Basic Auth)
+   So we can make prettier login page (also allowing BitWarden and similar
+   plugins to autofill the password).
+* [0/2] Backend tests
+** TODO Test idempotency
+   On repeated calls, return the previous 'synced' value.
+   + Repeated create_note should succeed.
+   + Repeated delete_note with same id should succeed.
+** TODO Test faulty inputs
+   + Missing any of the required values should fail.
+   + Badly formatted 'id' should fail.
+   + Providing 'deleted: false' should fail.
+   + Providing 'text' larger than 10MB should fail.
+     etc.
+* [0/1] Docs
+** TODO Web server config for disabling locales
+   This entails setting `LC_ALL=C` in the web server config.
 * [97/97] DONE
 ** DONE Save note content in localStorage on load
    CLOSED: [2026-10-07 Wed 15:59]
@@ -475,720 +1191,4 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
    CLOSED: [2026-12-31 Thu 16:53]
    If screen is small enough, it should use the entire screen, and hide itself
    when an item is selected.
-* HERE
-* TODO More intelligible function names in `main.js`
-* TODO Move syncing icon to top-right <main> corner
-  Next to sidebar icon.
-* TODO Move magnifier icon to the left side of the search bar?
-* TODO Focused sidebar items look ugly
-* TODO Change all references to 'note menu' to 'note sidebar'
-  In both documentation and code.
-* TODO Isolate basic pane functions
-  Source code (only `main.js` does this) should be agnostic as to the functions
-  of a pane (except for `pane-base.js`), so remove all references to
-  `pane.dataset` from the rest of the code.
-
-  Might wanna add the following (updated for the current state of the code).
-
-  ----------------------------------------
-  // Get stuff from the current pane.
-  export function paneId()   { return $pane?.dataset?.id }
-  export function paneMode() { return $pane?.dataset?.pane }
-  export function paneText() { return $pane?.querySelector('textarea')?.value }
-
-  // Specify a pane element to use for output from now on.
-  export function selectPane($el) {
-    $el = $el.closest?.('[data-pane]')           // find parent pane element
-    if (!$el) { return }
-    // throw Error("Can't find pane element")
-    if ($pane) {                                 // deactivate previous pane
-      $pane.classList.remove('active')
-    }
-    $el.classList.add('active')                  // activate this one
-    $pane = $el
-    return $pane
-  }
-
-  // Create new pane, and make it the active pane.
-  // (It isn't focused, since it isn't necessarily in the DOM yet.)
-  export function createPane() {
-    return selectPane(...html('<article data-pane="edit" tabindex="-1">'))
-  }
-
-  function focusPane() {
-    const $subpane = $pane.querySelector(`.${$pane.dataset.pane}`)
-    $subpane?.focus({ preventScroll: true })
-    return $subpane
-  }
-  ----------------------------------------
-* TODO Delete button in the GUI
-  Each item in the note sidebar should have a "⋯" button that shows up on
-  hover.
-* [0/4] Make GUI work on mobile
-** TODO Drag downwards to reload (=sync)
-*** TODO Cache offline files (using a service worker)
-   For reloading to work while offline, use a service worker. Notes are already
-   in IndexedDB, so only cache the app's files.
-
-   Put this file `offline-cache.js`, next to `index.html` (it must sit in the
-   project root, since it controls everything from there and down into
-   subdirs).
-
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-   const CACHE = 'nimnote-v1'
-
-   addEventListener('fetch', e => {
-     const { request } = e
-     const url = new URL(request.url)
-     if (request.method !== 'GET' || url.origin !== location.origin
-         || url.pathname.includes('/api/')) { return }
-
-     e.respondWith((async () => {
-       const cache = await caches.open(CACHE)
-       try {
-         const res = await fetch(request)
-         if (res.ok) { e.waitUntil(cache.put(request, res.clone())) }
-         return res
-       } catch (err) {
-         const hit = await cache.match(request,
-           { ignoreSearch: request.mode === 'navigate' })
-         if (hit) { return hit }
-         throw err
-       }
-     })())
-   })
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-   Then register it in `www/main.js` (its filename is relative to the loading
-   page, not the Javascript file which invokes it).
-
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-   navigator.serviceWorker?.register(`offline-cache.js')
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-   This uses the network when it can and the cache otherwise. After installing
-   it, *reload once while online* so that all files get cached.
-
-   Offline, your sync will still fail and open the error dialog. To avoid that,
-   start `syncAllNotes()` only when `navigator.onLine` is true.
-*** TODO Preload offline page cache
-    To preload the cache (so that all pages are loaded into the cache without
-    the user having to do that manually) add the following to `main.js`. It
-    caches everything the page has already loaded, with no file list to
-    maintain:
-
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    navigator.serviceWorker?.ready.then(async () => {
-      const urls = performance.getEntriesByType('resource')
-        .map(x => x.name)
-        .filter(x => x.startsWith(location.origin) && !x.includes('/api/'))
-      const cache = await caches.open('nimnote-v1')
-      await cache.addAll([location.pathname, ...urls])
-    })
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-    Keep the `register()` call, and use the same cache name as in
-    `offline-cache.js`.
-** TODO Hide Firefox address bar
-   Add a web app manifest and launch the page from the home screen. `"display":
-   "standalone"` removes the URL bar.
-
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-   <link rel=manifest href="www/manifest.json" crossorigin="use-credentials">
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-   The `crossorigin` attribute makes the manifest load behind your basic auth.
-
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-   {
-     "name": "Nimnote",
-     "start_url": "../",
-     "scope": "../",
-     "display": "standalone",
-     "background_color": "#111111",
-     "theme_color": "#111111",
-     "icons": [
-       { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-       { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
-     ]
-   }
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-   Or maybe the following. `"display": "fullscreen"` might be better. And SVG
-   too.
-
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-   {
-     "name": "Nimnote",
-     "short_name": "Nimnote",
-     "start_url": "../",
-     "scope": "../",
-     "display": "fullscreen",
-     "background_color": "#111111",
-     "theme_color": "#111111",
-     "icons": [
-       { "src": "nimnote.svg", "sizes": "any", "type": "image/svg+xml" }
-     ]
-   }
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-** TODO Hide on-screen keyboard
-   Unfocus any input element `document.activeElement?.blur()`.
-** TODO Go fullscreen (cover system menu)
-   Must be called from a user action, such as a tap.
-
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-   button.addEventListener('click', () =>
-     document.documentElement.requestFullscreen({ navigationUI: 'hide' }))
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-   This normally hides the URL bar and system bars on Android. For a home
-   screen app, `"display": "fullscreen"` does the same without a tap, though
-   browser support varies.
-* TODO Better way to share info between modules
-  Menu should share it's $nav, but how? Can main produce a variable, and then
-  pass that along? `import 'menu.js'` should only happen once (in `main.js`) if
-  all modules import it then it isn't really optional.
-* TODO Wrap each menu item in <div>
-  This simplifies insertion of more complicated items like the search field,
-  but is best if done uniformly.
-
-  Adding a <div> here should not introduce a one-pixel distance between the
-  menu border, and the search field border. (These should overlap.)
-
-  BUG: Currently the sidebar toggle icon has an bottom border if the sidebar is
-  not set to closed. This means that if the user resizes the menu so it becomes
-  narrower that the close/open button the bottom border will show outside the
-  sidebar. :'(
-* [0/4] Backend
-** TODO Make partial sync work in frontend
-** TODO History saving
-   Will update file structure to look something like this:
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-   data/USER/
-     .lock                                               (lockfile)
-     current/ID.json      -> ../history/ID/SYNCED.json   (live notes)
-     deleted/ID.json      -> ../history/ID/SYNCED.json   (note tombstones)
-     history/ID/SYNCED.json                              (immutable)
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-** TODO Chaining notes ('syncid' instead of 'synced')
-** TODO Use Perl taint mode
-   Should use '#!/usr/bin/perl -T', and make sure that the %ENV cleaning is
-   okay.
-* TODO Show in note menu when individual notes are syncing
-  As a note is synced, there should be a symbol in its note menu entry
-  indicating that it is being synced. (The global sync symbol should also be
-  kept. -- Note that multiple notes may be syncing at the same time, so that
-  multiple syncing symbols are shown.
-
-  Also, if there's a conflict or other problem during the sync, the rotating
-  arrow should be replaced by a (red?) warning symbol pertaining to that
-  specific note. (And mouseover text should reveal more details.)
-* TODO Show in note menu if note needs sync
-  A slashed through cloud symbol should be used to indicate that a note is in
-  need of syncing, but hasn't yet been synced.
-* TODO Show error in GUI if data dir is incorrectly set up
-  If CGI script can't update files, then display error message in client. (The
-  sooner this can be displayed, the better.)
-
-  Files MUST be owned by 'www-data' user for CGI to be able to update
-  timestamps.
-** TODO Bad lockfile permissions
-  Got error message in console
-  ----------------------------------------
-  XHR GET URL/api/notes               [HTTP/2 500  134ms]
-  ----------------------------------------
-
-  Which, upon expansion looked like this:
-
-  ----------------------------------------
-  message	"Can't create lock file '.lock': Permission denied\n"
-  status	500
-  statusText	"Internal Server Error"
-  ----------------------------------------
-
-  Looking at the lockfile in the file system revealed.
-
-  ----------------------------------------
-  $ ls -l ../data/USER/.lock
-  -rw-rw-r-- 1 USER USER 0 2026-12-23 01:55 ../data/USER/.lock
-  ----------------------------------------
-* TODO Autocomplete #tags in search field
-  Words, in notes, that start with # are to be considered tags. Typing '#' in
-  the search field should result in a dropdown or autocomplete of all the tags
-  found in all the notes.
-* [0/6] Multi-pane
-** TODO Make panes resizable
-   Make panes resizable, just like the note menu. Also retain size when
-   dragging panes around?
-** TODO Cosmetic: Drop zone marker should not flip back & forth
-   Currently the drop placement is shown using 'border', which means that
-   sliding back and forth over a drop placement (that isn't at the edge of
-   <main>) means that it moves a little. It shouldn't.
-
-   Can drops be indicated by simply inserting a small element into the flexbox
-   temporarily?
-** TODO Make discoverable for user
-   How make the following discoverable?
-
-   + Drag from menu to create
-   + Drag to menu to close
-   + Shift-drag to move
-
-   + When shift is held down, hilite draggable things (in the same way as note
-     menu items).
-
-   + When note is being dragged, show a 'close' icon on the note menu?
-     NOTE: AVOID using trashcan icon for closing a pane: It looks too much like
-     'delete note'. Instead use 'x'-like icon.
-
-   + Shift keypress (possibly after short timeout): Show tooltip in corner to
-     indicate to user panes can be shift-dragged to move them? (Using only
-     explanatory graphic?)
-** TODO Pane mode switching refactor
-   The logic for moving the cursor when switching pane mode, should all be
-   in the togglePaneMode() function.
-** TODO Dragging panes and note items outside Nimnote
-   + Dragging to a terminal window, should show link to the note.
-   + Dragging to tab row, should open it in a new tab.
-   Shift+dragging should close the dragged pane, and output it. Dragging a note
-   entry should just output.
-** TODO Alternative ways of closing a panes(?)
-   + Shift+drag: Drag outside window, onto browser address bar or tab row, or
-     onto note menu to close.
-   + Show 'x' close icon (at bottom of screen) while dragging, and close any
-     pane dragged there. (Revanced Youtube player does this while using
-     picture-in-picture viewing on Android.)---This is probably good on mobile
-     but tedious with a mouse.
-   + Show 'x' close button, in corner of each pane while shift is pressed.
-     Click a close button to close that pane.
-
-   NOTE: AVOID using trashcan icon (for closing pane): It reads too much like
-   'delete note'. Instead use 'x'-like icon for 'close pane'.
-* TODO Errors for loadPane() etc.
-  Current loadPane() dies silently, but this should be louder in the cases of
-  actual errors.
-
-  Current:
-  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-  if (noteId == null || noteId === $pane.dataset.id) { return }
-  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-  Should be:
-  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-  if ($pane == null) { throw Error('Pane is unset') }
-  if (noteId == null) { throw Error('noteId is unset') }
-  if (noteId === $pane.dataset.id) { return }   // already loaded
-  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-  This also means we would drop some pre-call error handling before calling
-  loadPane(). (For example main.js checks to see if $activePane is empty before
-  invoking loadPane(), this would be unnecessary here.
-* TODO Tab in search field should go to active pane?
-* TODO Hilite the current note in the menu
-* TODO Display sync warning in note pane (too)
-  So it's easier to see when there is a sync warning.
-* TODO Keyboard navigation mode
-  Escape should go into a keyboard navigation mode.
-
-  In this mode an ADDITIONAL focus indicator should show up. (On top of the
-  already existing focused, and active states.)
-
-  Arrow keys, tab/shift+tab can be used to move the keyboard indicator between
-  panes, search field and menu items.
-
-  Pressing enter/space should focus the selected pane/search field, or activate
-  a menu item (loading that into the active pane, and selecting the pane, as
-  usual).
-* TODO Keyboard shortcuts
-  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-  These should work all modes (view mode, edit mode and keyboard navigation
-  mode).
-
-  Arrow Up/Down to navigate menu (when selected)
-  <?> -- when nothing is selected; show key overlay
-  <qualifier>+N = new note -- interferes with 'new tab'
-    > Ctrl+J DeepSeek "new chat"
-  <qualifier>+F = search
-    > DeepSeek, ChatGPT use Ctrl+K for search
-  <qualifier>+<?> = delete note
-  <qualifier>+<?> = switch edit/view mode
-    > Ctrl+Shift+S = ChatGPT "Toggle sidebar"
-    + Ctrl+B - Show/hide sidebar (Claude)
-  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-  Claude:
-  General
-  + Quick chat or search                                  Ctrl+K
-  + Search                                                Ctrl+Shift+K
-  + Incognito chat                                        Ctrl+Shift+I
-  + Toggle sidebar                                        Ctrl+B
-  + New chat                                              Ctrl+Shift+O
-  + Keyboard shortcuts                                    Ctrl+/
-  + Settings                                              Ctrl+Shift+,
-  + Focus next page area                                  F6
-  + Focus previous page area                              Shift+F6
-
-  In chats
-  + Send message                                          ⏎
-  + New line in message                                   Shift+⏎
-  + Queue for later                                       Ctrl+⏎
-  + Send a queued message now (from an empty message box) Ctrl+⏎
-  + Toggle thinking                                       Ctrl+Shift+E
-  + Open model menu                                       Ctrl+Shift+.
-  + Add files or photos                                   Ctrl+U
-  + Finish dictation                                      ⏎
-  + Stop dictation                                        Esc
-  + Use voice mode                                        Alt+Shift+V
-  + Turn microphone on or off                             Alt+Shift+M
-  + Stop Claude's response                                Esc
-  + Find                                                  Ctrl+F
-  + Find next                                             Ctrl+G or F3
-  + Find previous                                         Ctrl+Shift+G or Shift+F3
-
-  Message formatting
-  + Format as inline code                                 Ctrl+E
-  + Format as code block                                  Ctrl+Alt+C
-  + Format as bulleted list                               Ctrl+Shift+8
-  + Format as numbered list                               Ctrl+Shift+7
-  + Format selection as strikethrough                     Ctrl+Shift+S
-  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-* TODO Textarea keyboard bindings
-  + Defocus: Escape. Go to keyboard navigation mode, with a special keyboard
-    focus marker. And arrow keys + space & enter can be used to select a new
-    pane/element/menu item.
-  + Literal tab: Allow entering a literal tab into a textarea if tab is pressed
-    in combination with any qualifier (except space). (On my machine,
-    Ctrl+Alt+Tab is one of few combos not bound to anything.)
-* TODO Font & button size
-  Font should scale with screen in a sensible manner. What exactly does that
-  mean though?
-* TODO Error message 'inbox'
-  When there are error messages, a (possibly blinking?) icon should pop up.
-  (This icon should reflect the severity of the worst error.) Clicking on the
-  icon should show the current error messages. Clicking on an error message
-  should show the relevant note.
-
-  Each note should, at maximum, have one error associated with them in this
-  menu, and as the error status changes, so should its error message. When the
-  error for a note is resolved the error message should disappear. When all
-  error messages have disappeared the 'error inbox' icon should disappear.
-
-  Inspiration is PalmOS 4.0 'Attention Manager'.
-  https://palm.wiki/development/docs/601/PalmOSCompanion/AttnsAndAlarms.html
-* TODO Continuous sync (while online)
-* TODO Simple, complete sync
-** TODO Progressive syncing
-   Progressing/incremental/partial sync.
-** TODO Concept doc: Syncing
-   (See [[./concepts/sync.md]].) Gather all previous notes in one place.
-** TODO Garbage collection of tombstones
-   Past some certain timeout (a couple of weeks?) a full re-sync should be
-   required. (So that the server can get rid of old tombstones.)
-
-   When this is done, API list_notes() should probably read all of 'deleted/'
-   into a hash first, so that listing notes do not have to stat all files twice
-   (both in 'current/' and in 'deleted/').---This, because 'current/' is
-   expected to grow very large over time, while older entries from 'deleted/'
-   will be pruned (and only retained in 'history/').
-** TODO Sync SKETCHES
-  > Tombstones in separate dir (so delete/create/update_note can easily see if
-    note is deleted)
-  > Tombstone garbage collect -- purge old tombstones certain time, keep last
-    purge time as timestamp, and if client has not synced in too long, they:
-    + Either notes?since=TOOOLDTIMESTAMP gives a complete listing
-    + Or returns a failure message requiring client to redo sync with complete list
-
-  > Locking during directory read
-
-
-  API:
-    - if no arg: list notes should return current time
-
-  JS sync:
-  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-  get last sync time
-  fetch list of notes since that time (or all notes)
-
-  SYYYYNC
-
-
-
-    - save last sync time
-    - fetch note list
-** TODO Use id + timestamps to write to file
-   Every file should be stored as:
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-   ID.json --------+ hardlink
-   ID/             |
-     TIMASTAMP1  <-+
-     TIMASTAMP2
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-** TODO Write sync code
-   When editing:
-   + Edited note marked as `dirty: true`
-   + Deleted note marked as `dirty: true` + `deleted: true`
-   + Queue for syncing
-
-   When syncing:
-   + List local edited notes
-   + List new notes on server `?since=TIMESTAMP`
-
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-   const since = Number(localStorage.getItem(CURSOR_KEY)) || undefined
-
-   // 1. Ask the server what changed since last time
-   const remoteNotes = list_from_server(since)
-   const dirtyNotes  =
-
-   // 2. Pull whatever is new or newer than our copy
-   for (const remoteNote of remoteNotes) {
-       const localNote = load_note(remoteNote.id) ?? { synced: -Infinity }
-       const remoteSynced = localNote.synced
-       const localSynced = localNote.synced
-
-       // Remote & local are same.
-       if (localSynced === remoteSynced) {
-           continue
-       }
-       // Local is newer (this CANNOT HAPPEN).
-       // (Can only happen if server note has reverted to earlier version.)
-       if (localSynced < remoteSynced) {
-           console.error('stuff')
-           continue
-       }
-       // Remote is newer.
-       if (localNote.dirty) {
-           // CONFLICT: Edited locally, but serverNote is newer
-           // --For now the local edit wins: skip the pull, and step 3
-           // pushes it over the server's version.
-           continue
-       }
-       save_note(pull_from_server(remoteNote.id)) // stored without `dirty`
-   }
-   // 3. Push local edits
-   //for (const id of Object.keys(localStorage)) {
-   for (const id of dirtyNotes) {
-
-       const note = load_note(id)
-       if (!note.dirty) { continue }
-
-       const pushed = push_to_server(note) // same note + new `synced`
-       delete pushed.dirty
-       save_note(pushed)
-   }
-   // 4. Remember how far we've seen, based on the server's list only.
-   // Our own pushes are deliberately excluded: using their `synced` would
-   // skip other clients' changes made in the meantime.
-   const newest = Math.max(since || 0, ...remoteNotes.map(r => r.synced))
-   localStorage.setItem(CURSOR_KEY, String(newest))
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-** TODO API: Change list response to (is shorter, emphasises non-sortedness).
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-   "list": {
-     "fhXt0qjgDMs": { "updated": 1792475078800 },
-     "s3bPvB7pED3": { "updated": 1787335860241 },
-     ...
-   }
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-   or
-
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-   "list": [
-     { "id": "fhXt0qjgDMs", "updated": 1792475078800 },
-     { "id": "s3bPvB7pED3", "updated": 1787335860241 },
-     ...
-   ]
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-** TODO Make all API operations idempotent
-   On repeated calls, return the previous 'synced' value.
-   + Repeated create_note should succeed.
-   + Repeated delete_note with same id should succeed.
-** TODO README
-   The 400 error conditions are incomplete. None of the endpoints specify the
-   response for an invalid `since` value in List, or for bodies that fail
-   validation (unknown properties, missing required properties, over-size
-   `text`). The intro says these are “rejected,” but no status code is given
-   (the Note Properties section only says “server error”).
-** TODO README
-   Deleting an already-deleted note is undefined. Does it return 404 or 200?
-   Likewise, does Create on a tombstoned id return 409? Does Update on a
-   tombstone return 404?
-** TODO Undefined behavior
-   **Undefined behavior**
-   1. Update on a tombstone: 404, or does it resurrect the note?
-   2. Delete on an already deleted note: 404, or idempotent 200?
-   3. No status for validation failures (unknown or missing property, wrong
-      type, size cap), and no 401/403 or 405.
-   4. No rules for `created`/`updated`: can `updated` be in the future or
-      before `created`? Are non-integers or out-of-range values rejected? Does
-      the server check that `created` is unchanged on Update? (The old
-      "`created` should remain unchanged" guidance is gone from Update and only
-      implied by the property descriptions.)
-   6. `since` should say it's a previously received `synced` value (server
-      clock), and why the comparison is inclusive.
-   7. Create doesn't require `synced`, but Update does. "So that the client can
-      send the whole note" is thin, since Create's client also sends a whole
-      note without it.
-
-   **Redundancy**
-   10. The Note and Tombstone examples in Anatomy duplicate the Get and Delete
-       examples.
-   11. The beta warning appears twice in the intro (the blockquote and the bold
-       NOTE).
-** TODO Are `create_note()` and `update_note()` racy?
-   Both of these test for the existence of file, rather than relying on
-   updating that file updating that would fail if file exists/does not exist.
-   This might be non-atomic?
-** TODO Make `create_note()` & `update_note()` idempotent
-   This means if `create_note()` is called multiple times, they should all
-   return success, given that the subsequent calls all submitted the exact same
-   content. Only the first call would actually create the object on the server,
-   subsequent calls should return the object already stored on the server
-   (without updating anything, not even the `synced` property).
-
-   Same goes for `update_note()`, if the note value is the same is the same as
-   the currently store note, just return the currently stored object.
-** TODO Delete notes on server that were deleted locally
-* TODO Concept doc: Conflict resolution (client have to solve everything)
-* TODO Concept doc: Idempotency
-* TODO Concept doc: File layout
-* TODO Concept doc: Note history
-* TODO Note menu text should skip leading metadata
-  I.e. when there's a '<!-- ... -->' or 'Author: ...' at the beginning of a
-  note that should not be shown in the note menu.
-* TODO Search should show snippets in note menu?
-* TODO Add 'Quick Start Guide' to beginning of API README
-* TODO Use blob-friendlier file storage format
-  (See [[./concepts/blob.md]].)
-* TODO Encryption
-  (See [[./concepts/encryption.md]].)
-* TODO Chunked encryption
-  (See [[./concepts/encryption.md::Chunked Encryption]].)
-* [0/13] Frontend
-** TODO Only save/create/delete locally (without pushing to server)
-   But, after doing so, trigger syncing.
-** TODO Periodic sync
-   Occasionally try to fetch/push notes to server.
-** TODO Add note menu: "Delete note", "About" & link to API docs(?)
-** TODO Create new app icon
-   A glass of milk? Something related to milk and notes/note taking?
-** TODO Separate (isolated) CSS for edit view
-** TODO Cache notes correctly
-   Currently, rendering the note loads it from localStorage, but in all other
-   instances it is loaded from the server.
-
-   When app starts, the notes should only be downloaded if they have a newer
-   datestamp in the index, otherwise just retain version in localStorage.
-** TODO Improve switch from Markdown to HTML
-   Currently a '\b' (backspace character) is inserted where the cursor is
-   before running it through Markdown. Then, after Markdown processing, that is
-   replaced with an HTML tag which the user interface scrolls to in order to
-   get the same spot in the fancy text, as the user double clicked in the
-   source.
-
-   This approach is okay-ish, but will mess up the Markdown-to-HTML conversion
-   if user clicks on a markdown structure---e.g. between two asterisks in a
-   **bold** construction.
-** TODO Improve switch from HTML to Markdown
-   Figure out cursor position from user double-click in preview.
-
-   When user double click/long taps on the preview text, we should switch to
-   edit mode, and place the cursor in the same position.
-
-   Deepseek says one can use something along the lines of:
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-   document.addEventListener('dblclick', () => {
-     const sel = window.getSelection()
-     if (sel.rangeCount === 0) { return }
-     const r = sel.getRangeAt(0)
-     console.log(r.toString(), r.startContainer, r.startOffset, r.endOffset)
-   })
-   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-   And insists that this work for double-clicking on text, even if it is
-   non-editable.
-** TODO Make Markdown library & CSS configurable
-   User should be able to drop in their own Markdown parsing code, and their
-   own CSS for rendered notes.
-** TODO Draggable note menu(?)
-   Allow the note menu to move on shift drag? Should it work as a full-fledged
-   pane? (If so, we can no longer use it as the spot to drop panes on to remove
-   them.)
-
-   Or maybe one should only be able to move the menu between the left and right
-   side of the window?
-
-   Should search bar be separately draggable? For example, maybe one user would
-   like to have it at the top of the screen?
-** TODO Incrementally save edits to server                          :DISTANT:
-** TODO Highlight found words in menu
-** TODO QR code to share note with phone?
-   Turn note into QR, which can be scanned and then copied & pasted.
-* [0/5] General (or spanning both back- and frontend)
-** TODO Include a `data/test` directory in the repo
-   This should contain the test notes, and a script for updating the stat.
-** TODO Generate Open API spec
-** TODO Find some reasonable way of packaging some test data
-   The files of the current 'data/' dir + some scripts for setting up git as
-   the backend.
-** TODO Add README file
-   + Should describe how to set up `data/` with subdirectories for each user
-   + How to set up lighttpd to serve Nimnote.
-   + How to set up devel server certificates & basic auth.
-   + How to set up prod server certificates & basic auth.
-     Basic auth:
-     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-     sudo apt install apache2-utils
-     sudo htpasswd -B /etc/lighttpd/password-nimnote USERNAME
-     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-** TODO Add LICENSE file
-* [0/2] Backend
-** [0/11] Verify/clean up new backend
-*** TODO Cap request input size/$CONTENT_LENGTH
-    Put hard cap on CONTENT_LENGTH, this is a defense again Denial-of-Service
-    attacks.
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    die "too large" if $len > 512 * 1024; # hard cap
-    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-*** TODO Read 'perlsec' manpage
-*** TODO Verify that no modules shell out on any way
-*** TODO Enable & verify taint mode
-    `#!/usr/bin/perl -T`
-*** TODO On failure, the script should `die()` and handle that
-    The script doesn't really read like Perl. `die()` should be used, and
-    result reasonable server responses.
-*** TODO Failing to create uniq id should result in `409 Conflict`
-    For 'create'. Goddamn! This is unlikely!
-*** TODO Bad request should result in `400 Bad Request`
-    Malformed JSON, a body that fails validation, or a query string that does
-    not have a valid `id={id}`.
-*** TODO Operation on non-existing note should result in `404 Not Found`
-    This is true for get/update/delete.
-*** TODO Unknown method should result in `405 Method Not Allowed`
-*** TODO Other error codes?
-    `415 Unsupported Media Type`: the request body is not JSON.
-    `500 Internal Server Error`: any unexpected failure in the server.
-*** TODO Appearance of JSON error messages?
-    I want the messages to be pedagogical, so they can be displayed to end user
-    as-is, verify that this is the case. Rewrite them if necessary.
-
-    Error bodies are JSON objects, such as `{"error": "not_found", "message":
-    "..."}`.
-** TODO Reimplement server side API is Rust?
-** TODO Use fancier login (instead of Basic Auth)
-   So we can make prettier login page (also allowing BitWarden and similar
-   plugins to autofill the password).
-* [0/2] Backend tests
-** TODO Test idempotency
-   On repeated calls, return the previous 'synced' value.
-   + Repeated create_note should succeed.
-   + Repeated delete_note with same id should succeed.
-** TODO Test faulty inputs
-   + Missing any of the required values should fail.
-   + Badly formatted 'id' should fail.
-   + Providing 'deleted: false' should fail.
-   + Providing 'text' larger than 10MB should fail.
-     etc.
-* [0/1] Docs
-** TODO Web server config for disabling locales
-   This entails setting `LC_ALL=C` in the web server config.
 * EOF
