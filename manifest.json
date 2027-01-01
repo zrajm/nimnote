@@ -3,5 +3,9 @@
   "start_url": "./",
   "display": "standalone",
   "theme_color": "#fff",
-  "icons": [{ "src": "www/nimnote.svg", "sizes": "any" }]
+  "icons": [
+    { "src": "www/nimnote.svg", "purpose": "any", "sizes": "any" },
+    { "src": "www/nimnote-192.png", "purpose": "any", "sizes": "192x192" },
+    { "src": "www/nimnote-maskable-192.png", "purpose": "maskable", "sizes": "192x192" }
+  ]
 }

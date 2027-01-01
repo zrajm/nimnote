@@ -1,7 +1,8 @@
 -*- org -*-
 Copyright (c) 2026 by zrajm. License: GPLv2.
 
-* [0/34] Unsorted
+* [1/36] Unsorted
+** TODO Remove URL bar when running as app in Android
 ** TODO More intelligible function names in `main.js`
 ** TODO Move syncing icon to top-right <main> corner
    Next to sidebar icon.
@@ -1194,4 +1195,6 @@ Copyright (c) 2026 by zrajm. License: GPLv2.
 ** DONE Added progressive web app (PWA) manifest
    CLOSED: [2027-01-01 Fri 13:17]
    And a service worker for offline caching of files.
+** DONE Show Nimnote icon in Android
+   CLOSED: [2027-01-01 Fri 17:06]
 * EOF
